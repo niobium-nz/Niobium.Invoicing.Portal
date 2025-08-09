@@ -1,0 +1,30 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Niobium.Invoicing</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="9.0.7" />
+    <!--<PackageReference Include="Cod.Database.StorageTable" Version="2.2.45" />-->
+    <!--<PackageReference Include="Cod.Channel.Profile" Version="2.2.45" />-->
+    <!--<PackageReference Include="Niobium.Billing.Abstractions" Version="1.0.37" />-->
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\cod\Cod.Abstractions\Cod.Abstractions.csproj" />
+    <ProjectReference Include="..\..\cod\Cod.Helper\Cod.Helper.csproj" />
+    <ProjectReference Include="..\..\cod\Cod.Profile\Cod.Profile.csproj" />
+    <ProjectReference Include="..\..\cod\Cod.Channel.Identity\Cod.Channel.Identity.csproj" />
+    <ProjectReference Include="..\..\cod\Cod.Channel.Profile\Cod.Channel.Profile.csproj" />
+    <ProjectReference Include="..\..\cod\Cod.Channel\Cod.Channel.csproj" />
+    <ProjectReference Include="..\..\cod\Cod.Database.StorageTable\Cod.Database.StorageTable.csproj" />
+    <ProjectReference Include="..\..\cod\Cod.Identity\Cod.Identity.csproj" />
+    <ProjectReference Include="..\..\cod\Cod.Messaging\Cod.Messaging.csproj" />
+    <ProjectReference Include="..\..\Niobium.Invoicing.Functions\Niobium.Invoicing.Abstractions\Niobium.Invoicing.Abstractions.csproj" />
+  </ItemGroup>
+
+</Project>

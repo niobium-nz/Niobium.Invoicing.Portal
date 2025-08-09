@@ -1,0 +1,111 @@
+﻿@layout MainLayout
+@page "/invoices/{InvoiceID}"
+@using Niobium.Invoicing.UI
+
+<PageTitle>Counter</PageTitle>
+
+<h1>New Invoice</h1>
+<StackEditView Data="ViewModel" />
+@* 
+@if (ViewModel.Entity != null)
+{ 
+    <EditForm Model="@ViewModel" OnValidSubmit="@ViewModel.SaveAsync" FormName="CreateInvoice" novalidate>
+        <DataAnnotationsValidator />
+        <FluentValidationSummary />
+
+        <FluentStack Orientation="Orientation.Vertical">
+            <div>
+                <FluentTextField Label="PaymentInstructions" Required @bind-Value="ViewModel.Entity.PaymentInstructions" />
+                <FluentValidationMessage For="@(() => ViewModel.Entity.PaymentInstructions)" />
+            </div>
+            <div>
+                <FluentTextField Label="Terms" Required @bind-Value="ViewModel.Entity.Terms" />
+                <FluentValidationMessage For="@(() => ViewModel.Entity.Terms)" />
+            </div>
+            <div>
+                <FluentSelect Items=@ViewModel.BillingPeriodModeOptions
+                    OptionText="@(i => i.Text)"
+                    OptionValue="@(i => i.Value.ToString())"
+                    OptionSelected="@(i => i.IsSelected)"
+                    @bind-SelectedOption="@ViewModel.SelectedBillingPeriodMode" />
+
+                @if (ViewModel.SelectedBillingPeriodMode != null)
+                {
+                    if (ViewModel.SelectedBillingPeriodMode.Value == (int)BillingPeriodKind.Daily)
+                    {
+                        <FluentDatePicker View="CalendarViews.Days" Label="Billing Day" @bind-Value="@ViewModel.SelectedBillingPeriodStart" />
+                    }
+                    else if (ViewModel.SelectedBillingPeriodMode.Value == (int)BillingPeriodKind.Monthly)
+                    {
+                        <FluentDatePicker View="CalendarViews.Months" Label="Billing Month" @bind-Value="@ViewModel.SelectedBillingPeriodStart" />
+                    }
+                    else if (ViewModel.SelectedBillingPeriodMode.Value == (int)BillingPeriodKind.Anually)
+                    {
+                        <FluentDatePicker View="CalendarViews.Years" Label="Billing Year" @bind-Value="@ViewModel.SelectedBillingPeriodStart" />
+                    }
+                    else if (ViewModel.SelectedBillingPeriodMode.Value == (int)BillingPeriodKind.Range)
+                    {
+                        <FluentDatePicker View="CalendarViews.Days" Label="From" @bind-Value="@ViewModel.SelectedBillingPeriodStart" />
+                        <FluentDatePicker View="CalendarViews.Days" Label="To" @bind-Value="@ViewModel.SelectedBillingPeriodEnd" />
+                    }
+                }
+            </div>
+            <div>
+                Due:
+                <FluentDatePicker View="CalendarViews.Days" Label="Billing Day" @bind-Value="@ViewModel.SelectedDueBy" />
+            </div>
+
+            @foreach (var item in ViewModel.InvoiceItems)
+            {
+                <div>
+                    <FluentTextField Label="Subject" Required @bind-Value="item.InvoiceItem.Subject" />
+                    <FluentValidationMessage For="@(() => item.InvoiceItem.Subject)" />
+                </div>
+                <div>
+                    <FluentTextField Label="Description" Required @bind-Value="item.InvoiceItem.Description" />
+                    <FluentValidationMessage For="@(() => item.InvoiceItem.Description)" />
+                </div>
+                <div>
+                    <FluentNumberField Label="UnitPrice" Required @bind-Value="item.UnitPrice" />
+                    <FluentValidationMessage For="@(() => item.UnitPrice)" />
+                </div>
+                <div>
+                    <FluentNumberField Label="Quantity" Required @bind-Value="item.InvoiceItem.Quantity" />
+                    <FluentValidationMessage For="@(() => item.InvoiceItem.Quantity)" />
+                </div>
+                <div>
+                    <FluentLabel Typo="Typography.Body">Line Total: @item.LineTotal</FluentLabel>
+                </div>
+            }
+
+            <FluentLabel Typo="Typography.Body">Sub Total: @ViewModel.SubTotal</FluentLabel>
+            <FluentLabel Typo="Typography.Body">Tax: @ViewModel.TaxTotal</FluentLabel>
+            <FluentLabel Typo="Typography.Body">Grand Total: @ViewModel.GrandTotal</FluentLabel>
+
+            <FluentButton OnClick="ViewModel.NewInvoiceItemAsync">Add Item</FluentButton>
+            <FluentButton Type="ButtonType.Submit" Appearance="Appearance.Accent">Save</FluentButton>
+        </FluentStack>
+    </EditForm>
+}
+else
+{
+    <FluentProgressRing />
+} *@
+
+@code {
+    [Parameter]
+    public string? InvoiceID { get; set; }
+
+    [Inject]
+    public required InvoiceEditViewModel ViewModel { get; set; }
+
+    protected override async Task OnInitializedAsync() 
+    {
+        if (string.IsNullOrWhiteSpace(InvoiceID) || !long.TryParse(InvoiceID, out var id))
+        {
+            throw new ArgumentNullException(nameof(InvoiceID), "InvoiceID cannot be null or empty.");
+        }
+
+        await ViewModel.InitializeAsync(id);
+    }
+}

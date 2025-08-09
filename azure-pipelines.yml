@@ -1,0 +1,36 @@
+name: '1.0$(Rev:.r)'
+trigger:
+- master
+
+pool:
+  vmImage: 'windows-latest'
+
+resources: 
+  repositories:
+  - repository: devops
+    endpoint: CodRepo
+    type: git
+    name: cod/Cod.Infrastructures
+    ref: master
+
+stages:
+- stage: Build
+  displayName: Build
+  jobs:
+  - template: pipelines/jobs/GenericDotnetBuild.yml@devops
+    parameters:
+      projectToPublish: '**/AIPro.Workspace.csproj'
+      zipArtifact: false
+      
+- stage: Production
+  jobs:
+  - template: pipelines/jobs/StaticWebsiteDeploy.yml@devops
+    parameters:
+      buildAgentVmImage: 'windows-latest'
+      azureServiceConnection: 'aipro'
+      resourceGroupName: 'aipro-workspace'
+      storageAccountName: 'aiproworkspacewebsite'
+      deploymentSourcePath: 'wwwroot/'
+      enableCdn: false
+      checkoutDevopsStep:
+        checkout: devops

@@ -1,0 +1,7 @@
+﻿@layout MainLayout
+@page "/customers"
+@inject UserPartitionedListViewModel<BilleeViewModel, BilleeDomain, Billee> ViewModel
+
+<PageTitle>Customers</PageTitle>
+<h1>Customers</h1>
+<CardDisplayView Data="ViewModel" />

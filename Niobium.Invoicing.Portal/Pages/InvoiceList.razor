@@ -1,0 +1,8 @@
+﻿@layout MainLayout
+@page "/invoices"
+@inject UserPartitionedListViewModel<InvoiceViewModel, InvoiceDomain, Invoice> ViewModel
+
+<PageTitle>Invoices</PageTitle>
+<h1>Invoices</h1>
+<a href="/invoices/new">Create</a>
+<CardDisplayView Data="ViewModel" />
