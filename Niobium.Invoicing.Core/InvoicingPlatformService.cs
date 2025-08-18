@@ -31,7 +31,7 @@ namespace Niobium.Invoicing
 
         private async Task SendRequest(HttpMethod method, string uri, object request, CancellationToken cancellationToken)
         {
-            var requestMessage = new HttpRequestMessage(method, uri)
+            HttpRequestMessage requestMessage = new(method, uri)
             {
                 Content = new StringContent(
                     JsonSerializer.Serialize(request, serializationOptions),
@@ -39,11 +39,11 @@ namespace Niobium.Invoicing
                     "application/json")
             };
 
-            var httpClient = httpClientFactory.CreateClient(Cod.Channel.Identity.Constants.PlatformAPIHttpClientName);
-            var response = await httpClient.SendAsync(requestMessage, cancellationToken);
+            HttpClient httpClient = httpClientFactory.CreateClient(Cod.Channel.Identity.Constants.PlatformAPIHttpClientName);
+            HttpResponseMessage response = await httpClient.SendAsync(requestMessage, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
-                var errorContent = await response.Content.ReadAsStringAsync();
+                string errorContent = await response.Content.ReadAsStringAsync();
                 throw new Exception($"Request failed: {response.StatusCode} - {errorContent}");
             }
         }

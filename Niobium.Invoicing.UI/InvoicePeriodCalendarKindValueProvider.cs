@@ -6,7 +6,7 @@ namespace Niobium.Invoicing.UI
     {
         public override object? GetValue(InvoiceEditViewModel viewModel, string field, string setting)
         {
-            if (field == nameof(InvoiceEditViewModel.InvoicePeriod) && setting == nameof(EditDateTimeProperty.Calendar))
+            if (field == nameof(InvoiceEditViewModel.InvoicePeriod) && setting == nameof(EditDateTimeProperty.GetCalendarKind))
             {
                 switch (viewModel.InvoiceCycle)
                 {

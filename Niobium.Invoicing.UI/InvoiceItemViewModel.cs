@@ -13,16 +13,14 @@ namespace Niobium.Invoicing.UI
         [EditMode(IsRequired = true)]
         public string? Subject
         {
-            get => Entity.Subject;
-            set { Entity.Subject = value ?? string.Empty; }
+            get => Entity.Subject; set => Entity.Subject = value ?? string.Empty;
         }
 
         [Display(Name = "Description")]
         [EditMode(IsRequired = true)]
         public string? Description
         {
-            get => Entity.Description;
-            set { Entity.Description = value ?? string.Empty; }
+            get => Entity.Description; set => Entity.Description = value ?? string.Empty;
         }
 
         [Display(Name = "Unit Price")]

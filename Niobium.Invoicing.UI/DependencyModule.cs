@@ -1,5 +1,4 @@
 ﻿using Cod.Channel;
-using Cod.Channel.Identity;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Niobium.Invoicing.UI
@@ -16,15 +15,7 @@ namespace Niobium.Invoicing.UI
             }
 
             loaded = true;
-
-            services.AddViewModel<UserPartitionedListViewModel<BilleeViewModel, BilleeDomain, Billee>>();
-            services.AddViewModel<BilleeViewModel>();
-            services.AddViewModel<UserPartitionedListViewModel<InvoiceViewModel, InvoiceDomain, Invoice>>();
-            services.AddViewModel<InvoiceViewModel>();
-            services.AddViewModel<InvoiceEditViewModel>();
-            services.AddEditModeValueProvider<InvoicePeriodCalendarKindValueProvider, InvoiceEditViewModel>();
-
-            return services;
+            return services.ScanAssemblyForViewModel(typeof(DependencyModule));
         }
     }
 }

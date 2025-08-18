@@ -1,5 +1,4 @@
-﻿using Cod;
-using Cod.Channel;
+﻿using Cod.Channel;
 using Cod.Finance;
 using Cod.Identity;
 using System.ComponentModel.DataAnnotations;
@@ -18,14 +17,26 @@ namespace Niobium.Invoicing.UI
         public string? PaymentInstructions
         {
             get => Entity?.PaymentInstructions;
-            set { if (Entity != null) Entity.PaymentInstructions = value; }
+            set
+            {
+                if (Entity != null)
+                {
+                    Entity.PaymentInstructions = value;
+                }
+            }
         }
 
         [Display(Name = "Terms and conditions")]
         public string? Terms
         {
             get => Entity?.Terms;
-            set { if (Entity != null) Entity.Terms = value; }
+            set
+            {
+                if (Entity != null)
+                {
+                    Entity.Terms = value;
+                }
+            }
         }
 
         [Display(Name = "Invoice Cycle")]
@@ -33,7 +44,13 @@ namespace Niobium.Invoicing.UI
         public InvoiceCycle InvoiceCycle
         {
             get => (InvoiceCycle)(Entity?.InvoiceCycle ?? 0);
-            set { if (Entity != null) Entity.InvoiceCycle = (int)value; }
+            set
+            {
+                if (Entity != null)
+                {
+                    Entity.InvoiceCycle = (int)value;
+                }
+            }
         }
 
         [Display(Name = "Due Date")]
@@ -41,7 +58,13 @@ namespace Niobium.Invoicing.UI
         public DateTimeOffset? DueBy
         {
             get => Entity?.DueBy;
-            set { if (value != null) Entity.DueBy = value.Value; }
+            set
+            {
+                if (value != null && Entity != null)
+                {
+                    Entity.DueBy = value.Value;
+                }
+            }
         }
 
         [Display(Name = "Invoice Period")]
@@ -49,7 +72,13 @@ namespace Niobium.Invoicing.UI
         public DateTimeOffset? InvoicePeriod
         {
             get => Entity?.BillingPeriodStartDay;
-            set { if (value != null) Entity.BillingPeriodStartDay = value.Value; }
+            set
+            {
+                if (value != null && Entity != null)
+                {
+                    Entity.BillingPeriodStartDay = value.Value;
+                }
+            }
         }
 
         [Display(Name = "Sub Total")]
@@ -70,10 +99,10 @@ namespace Niobium.Invoicing.UI
         [Display(Name = "Add Item")]
         public async Task NewInvoiceItemAsync()
         {
-            if (Entity != null)
+            if (IsInitialized)
             {
-                var invoiceItem = await Domain.BuildInvoiceItemAsync();
-                var invoiceItemViewModel = new InvoiceItemViewModel(invoiceItem, Entity.Culture);
+                InvoiceItem invoiceItem = await Domain.BuildInvoiceItemAsync();
+                InvoiceItemViewModel invoiceItemViewModel = new(invoiceItem, Entity.Culture);
                 InvoiceItems.Add(invoiceItemViewModel);
             }
         }
@@ -81,33 +110,34 @@ namespace Niobium.Invoicing.UI
         [Display(Name = "Save Invoice")]
         public async Task SaveAsync()
         {
-            if (Entity == null)
+            if (IsInitialized)
             {
-                throw new Cod.ApplicationException(InternalError.BadRequest, "Invoice is not initialized.");
+                await Domain.SaveAsync(InvoiceItems.Select(i => i.Entity));
             }
-
-            await Domain.SaveAsync(InvoiceItems.Select(i => i.Entity));
         }
 
-        public CultureInfo Culture => Currency.GetCulture(Entity.Culture);
+        public CultureInfo? Culture => Entity == null ? null : Currency.GetCulture(Entity.Culture);
 
         public async Task InitializeAsync(long invoiceID, CancellationToken cancellationToken = default)
         {
-            var user = await authenticator.GetUserIDAsync(cancellationToken);
+            Guid? user = await authenticator.GetUserIDAsync(cancellationToken);
             if (!user.HasValue)
             {
                 return;
             }
 
-            var loaded = await loadCommand.ExecuteAsync(new LoadCommandParameter(user.Value.ToString(), invoiceID.ToString()), cancellationToken);
-            var domain = loaded.DomainsLoaded.Single();
+            LoadCommandResult<InvoiceDomain> loaded = await loadCommand.ExecuteAsync(new LoadCommandParameter(user.Value.ToString(), invoiceID.ToString()), cancellationToken);
+            InvoiceDomain domain = loaded.DomainsLoaded.Single();
             await InitializeAsync(domain, cancellationToken: cancellationToken);
         }
 
-        protected async override Task OnInitializedAsync(CancellationToken cancellationToken)
+        protected override async Task OnInitializedAsync(CancellationToken cancellationToken)
         {
-            var invoiceItems = await Domain.GetInvoiceItemsAsync(cancellationToken);
-            InvoiceItems = [.. invoiceItems.Select(item => new InvoiceItemViewModel(item, Entity.Culture))];
+            if (IsInitialized)
+            {
+                List<InvoiceItem> invoiceItems = await Domain.GetInvoiceItemsAsync(cancellationToken);
+                InvoiceItems = [.. invoiceItems.Select(item => new InvoiceItemViewModel(item, Entity.Culture))];
+            }
 
             await base.OnInitializedAsync(cancellationToken);
         }

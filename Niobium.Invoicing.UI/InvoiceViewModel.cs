@@ -22,7 +22,7 @@ namespace Niobium.Invoicing.UI
                     return null;
                 }
 
-                var tz = TimeZoneInfo.FindSystemTimeZoneById(Entity.TimeZone);
+                TimeZoneInfo tz = TimeZoneInfo.FindSystemTimeZoneById(Entity.TimeZone);
                 return Entity.Created.ToDisplayLocalShortDate(tz);
             }
         }
@@ -32,7 +32,7 @@ namespace Niobium.Invoicing.UI
         {
             get
             {
-                var amount = new Amount(Entity.TaxCents, Entity.TaxCurrency);
+                Amount amount = Entity == null ? default : new Amount(Entity.TaxCents, Entity.TaxCurrency);
                 return amount.Currency.ToDisplayLocal(amount.Cents);
             }
         }
@@ -42,10 +42,11 @@ namespace Niobium.Invoicing.UI
         {
             get
             {
-                var amount = new Amount(Entity.GrandTotalCents, Entity.GrandTotalCurrency);
+                Amount amount = Entity == null ? default : new Amount(Entity.GrandTotalCents, Entity.GrandTotalCurrency);
                 return amount.Currency.ToDisplayLocal(amount.Cents);
             }
         }
-        public CultureInfo Culture => Currency.GetCulture(Entity.Culture);
+
+        public CultureInfo? Culture => Entity == null ? null : Currency.GetCulture(Entity.Culture);
     }
 }
