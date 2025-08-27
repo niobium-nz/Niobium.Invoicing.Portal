@@ -1,7 +1,7 @@
-﻿using Cod;
-using Cod.Channel;
-using Cod.Channel.Profile;
-using Cod.Database.StorageTable;
+﻿using Niobium;
+using Niobium.Channel;
+using Niobium.Channel.Profile;
+using Niobium.Database.StorageTable;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Niobium.Invoicing

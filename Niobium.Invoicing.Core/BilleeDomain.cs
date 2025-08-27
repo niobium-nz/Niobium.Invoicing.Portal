@@ -1,6 +1,4 @@
-﻿using Cod;
-using Cod.Profile;
-using ApplicationException = Cod.ApplicationException;
+﻿using Niobium.Profile;
 
 namespace Niobium.Invoicing
 {

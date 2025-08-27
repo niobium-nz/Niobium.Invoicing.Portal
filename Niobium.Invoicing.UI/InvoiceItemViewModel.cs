@@ -1,5 +1,5 @@
-﻿using Cod.Channel;
-using Cod.Finance;
+﻿using Niobium.Channel;
+using Niobium.Finance;
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 

@@ -7,28 +7,16 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="9.0.5" />
-    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="9.0.5" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="9.0.8" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="9.0.8" PrivateAssets="all" />
     <PackageReference Include="Microsoft.FluentUI.AspNetCore.Components" Version="4.12.1" />
     <PackageReference Include="Microsoft.FluentUI.AspNetCore.Components.Icons" Version="4.12.1" />
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\cod\Cod.Abstractions\Cod.Abstractions.csproj" />
-    <ProjectReference Include="..\..\cod\Cod.Channel.Blazor.Fluent\Cod.Channel.Blazor.Fluent.csproj" />
-    <ProjectReference Include="..\..\cod\Cod.Channel.Blazor\Cod.Channel.Blazor.csproj" />
-    <ProjectReference Include="..\..\cod\Cod.Channel.Identity.Blazor\Cod.Channel.Identity.Blazor.csproj" />
-    <ProjectReference Include="..\..\cod\Cod.Channel.Identity\Cod.Channel.Identity.csproj" />
-    <ProjectReference Include="..\..\cod\Cod.Channel.Profile\Cod.Channel.Profile.csproj" />
-    <ProjectReference Include="..\..\cod\Cod.Channel\Cod.Channel.csproj" />
-    <ProjectReference Include="..\..\cod\Cod.Database.StorageTable\Cod.Database.StorageTable.csproj" />
-    <ProjectReference Include="..\..\cod\Cod.Finance\Cod.Finance.csproj" />
-    <ProjectReference Include="..\..\cod\Cod.Helper\Cod.Helper.csproj" />
-    <ProjectReference Include="..\..\cod\Cod.Identity\Cod.Identity.csproj" />
-    <ProjectReference Include="..\..\cod\Cod.Messaging\Cod.Messaging.csproj" />
-    <ProjectReference Include="..\..\cod\Cod.Profile\Cod.Profile.csproj" />
-    <ProjectReference Include="..\..\Niobium.Invoicing.Functions\Niobium.Invoicing.Abstractions\Niobium.Invoicing.Abstractions.csproj" />
-    <!--<PackageReference Include="Niobium.Billing.Abstractions" Version="1.0.37" />-->
+    <PackageReference Include="Niobium.Channel.Blazor.Fluent" Version="3.0.8" />
+    <PackageReference Include="Niobium.Channel.Identity.Blazor" Version="3.0.8" />
+    <PackageReference Include="Niobium.Billing.Abstractions" Version="1.0.39" />
     <ProjectReference Include="..\Niobium.Invoicing.Core\Niobium.Invoicing.Core.csproj" />
     <ProjectReference Include="..\Niobium.Invoicing.UI\Niobium.Invoicing.UI.csproj" />
   </ItemGroup>

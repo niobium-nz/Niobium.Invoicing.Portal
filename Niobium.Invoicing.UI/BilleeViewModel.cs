@@ -1,4 +1,4 @@
-﻿using Cod.Channel;
+﻿using Niobium.Channel;
 using System.ComponentModel.DataAnnotations;
 
 namespace Niobium.Invoicing.UI

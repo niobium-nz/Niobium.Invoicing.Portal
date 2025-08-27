@@ -1,6 +1,5 @@
 ﻿using System.Text;
 using System.Text.Json;
-using JsonSerializer = System.Text.Json.JsonSerializer;
 
 namespace Niobium.Invoicing
 {
@@ -34,12 +33,12 @@ namespace Niobium.Invoicing
             HttpRequestMessage requestMessage = new(method, uri)
             {
                 Content = new StringContent(
-                    JsonSerializer.Serialize(request, serializationOptions),
+                    System.Text.Json.JsonSerializer.Serialize(request, serializationOptions),
                     Encoding.UTF8,
                     "application/json")
             };
 
-            HttpClient httpClient = httpClientFactory.CreateClient(Cod.Channel.Identity.Constants.PlatformAPIHttpClientName);
+            HttpClient httpClient = httpClientFactory.CreateClient(Channel.Identity.Constants.PlatformAPIHttpClientName);
             HttpResponseMessage response = await httpClient.SendAsync(requestMessage, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {

@@ -1,4 +1,4 @@
-﻿using Cod.Channel;
+﻿using Niobium.Channel;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Niobium.Invoicing.UI

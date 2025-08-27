@@ -1,4 +1,4 @@
-using Cod.Channel;
+using Niobium.Channel;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 using Microsoft.FluentUI.AspNetCore.Components;

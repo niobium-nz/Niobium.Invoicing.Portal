@@ -1,7 +1,7 @@
-﻿using Cod;
-using Cod.Channel;
-using Cod.Channel.Identity;
-using Cod.Identity;
+﻿using Niobium;
+using Niobium.Channel;
+using Niobium.Channel.Identity;
+using Niobium.Identity;
 
 namespace Niobium.Invoicing.UI
 {

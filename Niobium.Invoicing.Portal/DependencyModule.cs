@@ -1,4 +1,4 @@
-using Cod.Channel.Identity.Blazor;
+using Niobium.Channel.Identity.Blazor;
 using Niobium.Invoicing.UI;
 
 namespace Niobium.Invoicing.Portal
