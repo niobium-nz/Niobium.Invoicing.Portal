@@ -12,7 +12,7 @@ namespace Niobium.Invoicing
         {
             await SendRequest(HttpMethod.Post, "/invoices", new IssueInvoiceRequest
             {
-                ID = invoice.GetID(),
+                InvoiceID = invoice.GetID(),
                 BilleeID = invoice.Billee,
                 BillerID = invoice.Biller,
                 InvoiceItems = [.. invoiceItems],
@@ -42,7 +42,7 @@ namespace Niobium.Invoicing
             HttpResponseMessage response = await httpClient.SendAsync(requestMessage, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
-                string errorContent = await response.Content.ReadAsStringAsync();
+                string errorContent = await response.Content.ReadAsStringAsync(cancellationToken);
                 throw new Exception($"Request failed: {response.StatusCode} - {errorContent}");
             }
         }

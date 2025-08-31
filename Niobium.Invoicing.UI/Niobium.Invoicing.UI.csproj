@@ -9,9 +9,9 @@
   <ItemGroup>
     <ProjectReference Include="..\Niobium.Invoicing.Core\Niobium.Invoicing.Core.csproj" />
     <PackageReference Include="Niobium.Billing.Abstractions" Version="1.0.39" />
-    <PackageReference Include="Niobium.Channel" Version="3.0.8" />
-    <PackageReference Include="Niobium.Finance" Version="3.0.8" />
-    <PackageReference Include="Niobium.Identity" Version="3.0.8" />
+    <PackageReference Include="Niobium.Channel" Version="3.2.9" />
+    <PackageReference Include="Niobium.Finance" Version="3.2.9" />
+    <PackageReference Include="Niobium.Identity" Version="3.2.9" />
   </ItemGroup>
 
 </Project>

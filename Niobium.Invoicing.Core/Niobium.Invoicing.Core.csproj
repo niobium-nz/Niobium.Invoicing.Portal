@@ -9,11 +9,11 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="9.0.8" />
-    <PackageReference Include="Niobium.Channel.Identity" Version="3.0.8" />
-    <PackageReference Include="Niobium.Database.StorageTable" Version="3.0.8" />
-    <PackageReference Include="Niobium.Channel.Profile" Version="3.0.8" />
-    <PackageReference Include="Niobium.Invoicing.Abstractions" Version="1.0.52" />
-    <PackageReference Include="Niobium.Messaging" Version="3.0.8" />
+    <PackageReference Include="Niobium.Channel.Identity" Version="3.2.9" />
+    <PackageReference Include="Niobium.Database.StorageTable" Version="3.2.9" />
+    <PackageReference Include="Niobium.Channel.Profile" Version="3.2.9" />
+    <PackageReference Include="Niobium.Invoicing.Contracts" Version="1.0.56" />
+    <PackageReference Include="Niobium.Messaging" Version="3.2.9" />
   </ItemGroup>
 
 </Project>
