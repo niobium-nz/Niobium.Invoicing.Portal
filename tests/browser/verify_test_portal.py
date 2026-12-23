@@ -45,12 +45,14 @@ def endpoint(response, host, path):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('origin', help='Verified TEST Portal origin or isolated local Release server')
+    parser.add_argument('origin', help='Loopback origin serving your isolated local Release artifact')
     parser.add_argument('--no-remember', action='store_true', help='Prove transient browser session retains no saved tokens or SAS')
     args = parser.parse_args()
     origin = urlsplit(args.origin)
-    if origin.scheme not in ('http', 'https') or origin.hostname not in ('localhost', '127.0.0.1') and not origin.hostname.startswith('test.'):
-        raise RuntimeError('Use only an explicitly TEST or loopback Portal origin.')
+    if (origin.scheme not in ('http', 'https') or origin.hostname not in ('localhost', '127.0.0.1')
+            or origin.username is not None or origin.password is not None or origin.path not in ('', '/')
+            or origin.query or origin.fragment):
+        raise RuntimeError('Use only a loopback origin serving your isolated local Release artifact.')
     email = 'ivc-' + uuid.uuid4().hex + '@test.invalid'
     steps = []
     read_row(email, absent=True)
