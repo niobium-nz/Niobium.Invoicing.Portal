@@ -1,23 +1,54 @@
 # Niobium.Invoicing.Portal
 
-This repository contains the Blazor WebAssembly UI for Niobium.Invoicing. This guide distinguishes the checked-in client from the agreed authentication migration.
+The Blazor WebAssembly UI for Niobium.Invoicing. The owner confirmed this Portal runs locally in a development environment; **there is no deployed production or test Portal website**. This project does not activate any additional production API permission or deployment.
 
-## Browser authentication: issuer, client and service
+## Run locally against TEST
+
+Use .NET SDK 10.0.405 (see `global.json`), public NuGet and the committed lockfiles. From a fresh checkout:
+
+```sh
+cp Niobium.Invoicing.Portal/config/appsettings.test.example.json Niobium.Invoicing.Portal/wwwroot/appsettings.json
+dotnet restore Niobium.Invoicing.Portal/Niobium.Invoicing.Portal.csproj --locked-mode
+dotnet run --project Niobium.Invoicing.Portal/Niobium.Invoicing.Portal.csproj --launch-profile https
+```
+
+`wwwroot/appsettings.json` is a local generated file and is ignored by Git. The example contains only public TEST deployment registration values, not secrets. The selected `Tier` determines the matching Identity/Profile and Invoicing HTTPS origins; `test` cannot select the production exchange resource and vice versa. The configured app is the single registered logical application used by this Portal instance, and its GUID is sent in `X-Invoicing-Application` when exchanging and registering. There is no Debug test-authentication stub or fallback to production. If the service hosts multiple registered logical apps, run the Portal with the intended explicitly registered application. Do not guess IDs or copy TEST values to PROD.
+
+| Public setting | Meaning |
+| --- | --- |
+| `Tier` | `test` or `prod`; determines the matched service origins |
+| `Application` | Exact registered logical application GUID bound to Identity assertion |
+| `ClientId` | Registered public RFC 8693 exchange client, not an OAuth secret |
+| `Resource` | Exact public HTTPS Invoicing exchange resource for the selected tier |
+| `AssertionIssuer` | Identity assertion issuer |
+| `AccessTokenIssuer`, `AccessTokenAudience` | Invoicing access token issuer and internal audience, distinct from requested public resource |
+
+PROD currently has no exchange registration; do not run the Portal against it or add registrations just to exercise local development. TEST credentials remain in the respective Identity/fixture systems, not source or browser build configuration.
+
+## Browser authentication ownership
 
 | Step | Owner | Contract |
 | --- | --- | --- |
-| 1. Sign in | Standalone [Niobium.Identity](https://github.com/niobium-nz/Niobium.Identity/blob/main/docs/authentication/authentication-contract.md) service | Completes authentication and returns an application-bound Identity assertion. Its login/challenge contract is not the application's token exchange. |
-| 2. Exchange the assertion | [Niobium.Channel.Identity](https://github.com/niobium-nz/Niobium/tree/main/Niobium.Channel.Identity) and its Blazor integration, talking to Invoicing `/token` | Use the supported v5 form POST with the registered public client and public HTTPS resource; read the token and expiry from OAuth JSON. No GET exchange, Authorization response-header fallback or secret in the browser. |
-| 3. Call the API | Invoicing | Uses its signed application token and checks the user's access to the requested biller/resource. `/oauth/token` is for MCP, not Portal sign-in. |
+| 1. Sign in | Standalone [Niobium.Identity](https://github.com/niobium-nz/Niobium.Identity/blob/main/docs/authentication/authentication-contract.md) | Shared Channel client requests one verified-email challenge, then redeems the eight-digit code in the same registered application; Identity returns its signed assertion. |
+| 2. Exchange | [Niobium.Channel.Identity](https://github.com/niobium-nz/Niobium/tree/main/Niobium.Channel.Identity), Blazor integration and Invoicing `/token` | Shared POST/form RFC 8693 + OAuth JSON, no GET/header fallback. The service validates the assertion against the registered application and evaluates existing entitlements. |
+| 3. Biller enrollment (new users only) | Invoicing | If the shared exchange returns `registration_required`, the Portal keeps the verified assertion only in memory and submits required business profile values to `/biller/registration`; then repeats the exchange without reusing the consumed verification code. |
+| 4. Read authorized resources | Invoicing and shared resource client | Shared access token and resource-token flow, owner-scoped table reads. MCP's `/oauth/token` is independent. |
 
-The intended server implementation is the shared Platform.Identity handler and its existing resource entitlement descriptors; the [current Invoicing-specific handler and migration](https://github.com/niobium-nz/Niobium.Invoicing/issues/109) do not require hand-written exchange logic in the Portal. The standalone Identity service is not the NuGet contract package that shares its name.
+The consuming service-specific UI owns its billing profile form and navigation, not the authentication protocol. The [framework migration #21](https://github.com/niobium-nz/Niobium/issues/21) and [Invoicing #109](https://github.com/niobium-nz/Niobium.Invoicing/issues/109) keep the shared server handler/repository/entitlement descriptors as the target. The standalone Identity service is distinct from the `Niobium.Identity` NuGet library. No shared issuer contract is changed by Portal work.
 
-## Current checked-in UI vs required migration
+Remembering a sign-in is opt-in. When first moving from the old unscoped cache, or when the explicitly configured application/tier/client/issuer/resource changes, the Portal clears only its three known token/SAS cache entries before shared restoration. The same-context remembered session is preserved. With Remember off, credentials and resource signatures remain in memory, not local storage. With Remember on, reopening the browser can renew a missing/expired application token while the saved assertion is still valid. A truly expired assertion needs fresh verification. The actual TEST issuer assertion expired before the application token in the browser measurement; do not promise automatic refresh after both expire or change service lifetimes to make tests faster.
 
-At [9305e05](https://github.com/niobium-nz/Niobium.Invoicing.Portal/commit/9305e0511e804fb7897505d2e3478c8bbd63efe2), the [Portal](Niobium.Invoicing.Portal/Niobium.Invoicing.Portal.csproj), [Core](Niobium.Invoicing.Core/Niobium.Invoicing.Core.csproj) and [UI](Niobium.Invoicing.UI/Niobium.Invoicing.UI.csproj) projects still use 3.4.30-era shared libraries; the Portal targets net9.0. [AddPortal](Niobium.Invoicing.Portal/DependencyModule.cs) registers the shared Blazor client with hardcoded production hosts and Debug test mode. This explains why the old GET/header exchange is incompatible: the API returns 405 for GET at `/token`. It does not establish which build a particular browser is serving.
+## Release and browser verification
 
-[Portal #1](https://github.com/niobium-nz/Niobium.Invoicing.Portal/issues/1) is the immediate compatibility fix. Upgrade the compatible target framework (the v5 Blazor client requires net10.0), SDK and resolved shared packages together. Use the shared client, not a private protocol implementation. Configure matching Identity, Profile and Invoicing endpoints in each tier (TEST → TEST; PROD → PROD), the public client, service resource and registered logical application. With multiple groups, make the same registered selection for enrollment and exchange. A public client ID is not a password. An unknown biller needs registration; a temporarily unavailable Profile service requires a retry, not another sign-up.
+Build the actual local Release artifact, not a debug stub:
 
-**Release acceptance:** publish the actual Release browser artifact to TEST, load it from its real origin with the [compressed loader](Niobium.Invoicing.Portal/wwwroot/index.html), sign in with a designated test biller, read an owned record and verify expiry/renewal. Verify POST/form and OAuth JSON without recording credentials. Check both clean and previously cached sessions. Record exact Portal/API commits, resolved package versions and environment. A Debug stub, unit test, API health check or invoice-link read does not exercise this path.
+```sh
+dotnet publish Niobium.Invoicing.Portal/Niobium.Invoicing.Portal.csproj -c Release --no-restore -o ./portal-release
+python3 tests/browser/serve_release.py ./portal-release/wwwroot --port 8765
+```
 
-The UI migration can be verified against the existing POST API before the server refactor. [Framework #21](https://github.com/niobium-nz/Niobium/issues/21) and [Identity docs #25](https://github.com/niobium-nz/Niobium.Identity/issues/25) explain the shared ownership boundary. This is documentation, not a claim that a new UI has shipped.
+Open `http://127.0.0.1:8765/login` to exercise the static compressed boot loader. `localhost` uses the normal Blazor loader instead. The .NET 10 standalone loader uses top-level `loadBootResource`, not nested Web App options. Keep the built artifact coherent: use a clean publish if package versions change; do not use stale cached assemblies or boot manifests. The project deliberately preserves reflection metadata (`PublishTrimmed=false`) because the existing shared repository/channel code is not trim-compatible. The Portal uses the existing `CloudTableRepository<T>` and table client factory with closed registrations for its three entity types instead of the mismatched open generic descriptor. This does not implement a new repository or bypass auth. The older `azure-pipelines.yml` references an unrelated AIPro project and is not the Portal deployment pipeline; do not run it for Invoicing.
+
+`tests/browser/verify_offline_expiry.py` uses a loopback-only local Release with every external request intercepted. It verifies UI sign-in, registration, protected page, resource-token/table read and simulated expiry renewal with no live access. `tests/browser/verify_test_portal.py` needs Playwright/Chrome, an existing Azure CLI session with the dedicated TEST Login table reader, and the exact TEST local artifact on a loopback origin. The real test permits only that origin and the exact TEST Identity, Invoicing and storage HTTPS endpoints; it refuses all other origins. It generates an independent synthetic `ivc-...@test.invalid` account, checks that exact row only, verifies code consumption, registration, POST/form JSON exchange, owned Billee and Invoice reads, remembered-cache renewal and separately `--no-remember` with no stored credentials. It does not send a real email, issue invoices, or access a real customer's records.
+
+Hosted `Portal checks` builds the Release TEST artifact without deployment or secret-bearing tests. The owner-approved local browser evidence is independent of the hosted build. See [local browser verification](docs/authentication-verification.md) for exact package, artifact, deployed TEST and browser evidence, and [Portal #1](https://github.com/niobium-nz/Niobium.Invoicing.Portal/issues/1) for change history.

@@ -1,0 +1,35 @@
+name: Portal checks
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  release-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.405'
+      - name: Verify tier configuration
+        run: dotnet run --project tests/PortalSettingsCheck/PortalSettingsCheck.csproj -c Release
+      - name: Configure TEST release
+        run: cp Niobium.Invoicing.Portal/config/appsettings.test.example.json Niobium.Invoicing.Portal/wwwroot/appsettings.json
+      - run: dotnet restore Niobium.Invoicing.Portal/Niobium.Invoicing.Portal.csproj --locked-mode
+      - run: dotnet publish Niobium.Invoicing.Portal/Niobium.Invoicing.Portal.csproj -c Release --no-restore -o $RUNNER_TEMP/portal-test
+      - name: Verify locally served Release browser and controlled expiry
+        run: |
+          python3 -m venv "$RUNNER_TEMP/browser-test"
+          "$RUNNER_TEMP/browser-test/bin/pip" install playwright==1.66.1
+          "$RUNNER_TEMP/browser-test/bin/python" -m playwright install --with-deps chromium
+          python3 tests/browser/serve_release.py "$RUNNER_TEMP/portal-test/wwwroot" --port 8765 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          sleep 1
+          PLAYWRIGHT_CHANNEL=chromium "$RUNNER_TEMP/browser-test/bin/python" tests/browser/verify_offline_expiry.py http://127.0.0.1:8765
+      - uses: actions/upload-artifact@v4
+        with:
+          name: portal-test-release
+          path: ${{ runner.temp }}/portal-test/wwwroot
+          if-no-files-found: error
