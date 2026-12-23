@@ -32,4 +32,10 @@ foreach (string key in Config().Keys)
 }
 var emptyApp = Config(); emptyApp["Portal:Application"] = Guid.Empty.ToString("D"); Reject(emptyApp);
 var badClient = Config(); badClient["Portal:ClientId"] = "bad client"; Reject(badClient);
+const string origin = "https://portal.example.invalid/";
+Require(PortalNavigation.ReturnDestination(origin, "https://portal.example.invalid/invoices") == "invoices");
+Require(PortalNavigation.ReturnDestination(origin, "/invoices/42?test=1") == "invoices/42?test=1");
+Require(PortalNavigation.ReturnDestination(origin, "https://other.example.invalid/") == "customers");
+Require(PortalNavigation.ReturnDestination(origin, "//other.example.invalid/") == "customers");
+Require(PortalNavigation.ReturnDestination(origin, "login?returnUrl=customers") == "customers");
 Console.WriteLine("Portal deployment configuration: all positive and negative checks passed.");

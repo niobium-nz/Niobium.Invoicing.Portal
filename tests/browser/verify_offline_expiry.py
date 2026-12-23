@@ -2,6 +2,7 @@
 """Offline browser fixture for expiry/renewal; all remote requests are intercepted."""
 import base64
 import json
+import os
 import time
 import uuid
 import sys
@@ -67,7 +68,7 @@ def main():
             state['tables'] += 1; route.fulfill(status=200,headers=headers,json={'value':[]}); return
         state['bad'].append(r.method+':'+(u.hostname or 'unknown')+u.path.split('?')[0]); route.abort()
     with sync_playwright() as p:
-        browser=p.chromium.launch(channel='chrome',headless=True)
+        browser=p.chromium.launch(channel=os.environ.get('PLAYWRIGHT_CHANNEL', 'chrome'),headless=True)
         context=browser.new_context(); context.route('**/*',route_fixture); page=context.new_page(); page.on('console',lambda m: print('fixture-console-error:'+m.text[:400],flush=True) if m.type=='error' else None)
         page.goto(sys.argv[1]+'/login',timeout=120000)
         page.locator('#email').wait_for(timeout=120000); page.locator('#email').fill('offline@example.invalid')

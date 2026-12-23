@@ -8,5 +8,6 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <Compile Include="../../Niobium.Invoicing.Portal/PortalSettings.cs" Link="PortalSettings.cs" />
+    <Compile Include="../../Niobium.Invoicing.Portal/PortalNavigation.cs" Link="PortalNavigation.cs" />
   </ItemGroup>
 </Project>

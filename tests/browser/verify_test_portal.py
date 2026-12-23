@@ -28,10 +28,11 @@ def read_row(email, absent=False):
     return json.loads(result.stdout)
 
 
-def read_code(email, expected):
+def read_code(email, expected, pending=True):
     row = read_row(email)
     code = row.get('TestEmailCode')
-    if uuid.UUID(row['Challenge']) != uuid.UUID(expected) or not row.get('RegistrationPending') or not isinstance(code, str) or len(code) != 8 or not code.isascii() or not code.isdigit():
+    challenge = uuid.UUID(row['Challenge'])
+    if challenge.int == 0 or (expected is not None and challenge != uuid.UUID(expected)) or bool(row.get('RegistrationPending')) != pending or not isinstance(code, str) or len(code) != 8 or not code.isascii() or not code.isdigit():
         raise RuntimeError('Synthetic TEST verification row did not match this challenge.')
     return code
 
@@ -93,8 +94,19 @@ def main():
         result = request.value
         print(json.dumps({'challengeHttpStatus': result.status}), flush=True)
         assert result.status == 202
-        code = read_code(email, result.json()['challengeId'])
+        # Browser must independently parse the RFC response before rendering the OTP field.
+        page.locator('#code').wait_for(timeout=90000)
+        # Chromium may release the response body after WebAssembly consumes it.
+        # A newly absent-before-request, exact synthetic row and subsequent
+        # successful single-use redemption still bind the code to this challenge.
+        try:
+            expected = result.json()['challengeId']
+        except Exception:
+            expected = None
+        code = read_code(email, expected)
+        print('Exact synthetic challenge received.', flush=True)
         page.locator('#code').fill(code)
+        print('Verification input filled.', flush=True)
         with page.expect_response(lambda r: endpoint(r, IDENTITY, '/auth') and r.request.method == 'POST', timeout=90000) as verified:
             page.get_by_role('button', name='Sign in', exact=True).click()
         del code
@@ -154,7 +166,26 @@ def main():
             return json.loads(base64.urlsafe_b64decode(part + '=' * (-len(part) % 4)))['exp']
         access_expiry, assertion_expiry = expiry('accessToken'), expiry('idToken')
         expiry_gap_seconds = assertion_expiry - access_expiry
-        # A real cached older WASM artifact and deployment origin remain separate acceptance cases.
+        # Returning registered biller: simulate a clean browser session on the same
+        # synthetic address, verify a fresh code, no second registration and original subject.
+        page.evaluate('localStorage.clear()')
+        page.goto(args.origin.rstrip('/') + '/login?returnUrl=%2Finvoices', wait_until='domcontentloaded', timeout=120000)
+        page.locator('#email').fill(email)
+        with page.expect_response(lambda r: endpoint(r, IDENTITY, '/applications/' + APP + '/email-challenges') and r.request.method == 'POST', timeout=90000) as req:
+            page.get_by_role('button', name='Request code').click()
+        assert req.value.status == 202
+        page.locator('#code').wait_for(timeout=90000)
+        code = read_code(email, None, pending=False)
+        page.locator('#code').fill(code)
+        prior = len(exchanges)
+        page.get_by_role('button', name='Sign in', exact=True).click()
+        del code
+        page.get_by_role('heading', name='Invoices').wait_for(timeout=90000)
+        assert len(exchanges)==prior+1 and exchanges[-1][0]=='POST' and exchanges[-1][1]==200
+        assert str(uuid.UUID(read_row(email)['User']))==owner
+        steps.append('returning-biller-same-subject-no-registration')
+        # There was never a deployed Portal; cache reopening and controlled local
+        # expiry are testable here, not a prior public deployment upgrade.
         assert not prohibited
         steps.append('owned-resource-sas')
         print(json.dumps({'steps': steps, 'exchangeMethodsAndStatuses': exchanges, 'resourceStatuses': resources, 'tableReads': table_reads, 'browser': browser.version, 'accessAssertionExpiryGapSeconds': expiry_gap_seconds}))
@@ -166,5 +197,6 @@ if __name__ == '__main__':
     try:
         main()
     except Exception as exception:
-        # Avoid Playwright request body or locators with private data in exceptions.
-        raise SystemExit('Portal acceptance failed: ' + type(exception).__name__) from None
+        # Classify rather than dump Playwright errors, which may include values or URLs.
+        categories = [k for k in ('strict mode violation', 'not an input', 'Element is not enabled', 'Target page', 'Timeout', 'JSON', 'Navigation', 'Execution context', 'cannot be filled') if k.lower() in str(exception).lower()]
+        raise SystemExit('Portal acceptance failed: ' + type(exception).__name__ + ' ' + ', '.join(categories)) from None

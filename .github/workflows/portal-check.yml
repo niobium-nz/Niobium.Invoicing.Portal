@@ -18,6 +18,16 @@ jobs:
         run: cp Niobium.Invoicing.Portal/config/appsettings.test.example.json Niobium.Invoicing.Portal/wwwroot/appsettings.json
       - run: dotnet restore Niobium.Invoicing.Portal/Niobium.Invoicing.Portal.csproj --locked-mode
       - run: dotnet publish Niobium.Invoicing.Portal/Niobium.Invoicing.Portal.csproj -c Release --no-restore -o $RUNNER_TEMP/portal-test
+      - name: Verify locally served Release browser and controlled expiry
+        run: |
+          python3 -m venv "$RUNNER_TEMP/browser-test"
+          "$RUNNER_TEMP/browser-test/bin/pip" install playwright==1.66.1
+          "$RUNNER_TEMP/browser-test/bin/python" -m playwright install --with-deps chromium
+          python3 tests/browser/serve_release.py "$RUNNER_TEMP/portal-test/wwwroot" --port 8765 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          sleep 1
+          PLAYWRIGHT_CHANNEL=chromium "$RUNNER_TEMP/browser-test/bin/python" tests/browser/verify_offline_expiry.py http://127.0.0.1:8765
       - uses: actions/upload-artifact@v4
         with:
           name: portal-test-release

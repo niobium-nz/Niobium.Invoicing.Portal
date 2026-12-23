@@ -53,6 +53,9 @@ else
 <label><input type="checkbox" @bind="remember" disabled="@busy" /> Remember this sign-in on this browser</label>
 
 @code {
+    [SupplyParameterFromQuery(Name = "returnUrl")]
+    public string? ReturnUrl { get; set; }
+
     private string email = "", code = "", businessName = "", currency = "NZD", culture = "en-NZ", timeZone = "Pacific/Auckland";
     private string? assertion;
     private Guid? challenge;
@@ -111,7 +114,7 @@ else
         if (result.IsSuccess)
         {
             assertion = null; registrationRequired = false;
-            Navigation.NavigateTo("/customers");
+            Navigation.NavigateTo(PortalNavigation.ReturnDestination(Navigation.BaseUri, ReturnUrl));
         }
         else if (result.OAuthError == "registration_required") { registrationRequired = true; message = null; }
         else if (result.OAuthError is "invalid_grant" or "invalid_client" or "invalid_target")
