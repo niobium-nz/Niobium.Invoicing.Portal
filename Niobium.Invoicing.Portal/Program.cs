@@ -10,7 +10,7 @@ builder.RootComponents.Add<HeadOutlet>("head::after");
 
 builder.Services
     .AddFluentUIComponents()
-    .AddPortal();
+    .AddPortal(PortalSettings.Read(builder.Configuration));
 
 WebAssemblyHost app = builder.Build();
 await app.Services.InitializeAsync();

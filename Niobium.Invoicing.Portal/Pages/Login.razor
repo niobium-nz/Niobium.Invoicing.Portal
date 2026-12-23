@@ -1,3 +1,152 @@
-﻿@page "/login"
+@page "/login"
 @attribute [AllowAnonymous]
-<EmailLogin />
+@using Niobium.Identity
+@using System.Net
+@using System.Net.Http.Headers
+@inject IdentityService Identity
+@inject IVerifiedIdentityAuthenticator Authenticator
+@inject PortalSettings Settings
+@inject IHttpClientFactory Clients
+@inject NavigationManager Navigation
+
+<h1>Sign in to Invoicing</h1>
+@if (!string.IsNullOrEmpty(message))
+{
+    <p role="status">@message</p>
+}
+@if (assertion is null)
+{
+    <label for="email">Email address</label>
+    <input id="email" type="email" autocomplete="email" @bind="email" disabled="@(busy || challenge.HasValue)" />
+    @if (challenge.HasValue)
+    {
+        <label for="code">Eight-digit verification code</label>
+        <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" @bind="code" disabled="@busy" />
+        <button @onclick="Verify" disabled="@busy">Sign in</button>
+        <button @onclick="Reset" disabled="@busy">Use another email or request a new code</button>
+    }
+    else
+    {
+        <button @onclick="RequestCode" disabled="@busy">Request code</button>
+    }
+}
+else if (registrationRequired)
+{
+    <h2>Register as a biller</h2>
+    <p>Your Identity account is verified. Add your billing profile to continue.</p>
+    <label for="business-name">Business name</label>
+    <input id="business-name" @bind="businessName" maxlength="256" disabled="@busy" />
+    <label for="currency">Currency</label>
+    <select id="currency" @bind="currency" disabled="@busy"><option>NZD</option><option>AUD</option></select>
+    <label for="culture">Locale</label>
+    <select id="culture" @bind="culture" disabled="@busy"><option>en-NZ</option><option>en-AU</option></select>
+    <label for="timezone">Time zone</label>
+    <select id="timezone" @bind="timeZone" disabled="@busy"><option>Pacific/Auckland</option><option>Australia/Sydney</option><option>Australia/Brisbane</option><option>Australia/Perth</option><option>Australia/Adelaide</option><option>Australia/Hobart</option><option>Australia/Darwin</option></select>
+    <button @onclick="Register" disabled="@busy">Register and sign in</button>
+    <button @onclick="Reset" disabled="@busy">Cancel</button>
+}
+else
+{
+    <button @onclick="Complete" disabled="@busy">Retry sign in</button>
+    <button @onclick="Reset" disabled="@busy">Start again</button>
+}
+<label><input type="checkbox" @bind="remember" disabled="@busy" /> Remember this sign-in on this browser</label>
+
+@code {
+    private string email = "", code = "", businessName = "", currency = "NZD", culture = "en-NZ", timeZone = "Pacific/Auckland";
+    private string? assertion;
+    private Guid? challenge;
+    private string? message;
+    private bool busy, remember, registrationRequired;
+
+    private async Task RequestCode()
+    {
+        if (busy || string.IsNullOrWhiteSpace(email)) return;
+        busy = true; message = null;
+        try
+        {
+            var result = await Identity.RequestEmailChallengeAsync(email);
+            if (result.StatusCode == HttpStatusCode.Accepted && result.ChallengeId.HasValue)
+            {
+                challenge = result.ChallengeId;
+                message = "Enter the verification code for your email address.";
+            }
+            else message = result.StatusCode == HttpStatusCode.TooManyRequests ? "Please wait before requesting another code." : "Unable to request a code. Check your email address and try again.";
+        }
+        catch { message = "The verification service is currently unavailable. Please try again."; }
+        finally { busy = false; }
+    }
+
+    private async Task Verify()
+    {
+        if (busy || !challenge.HasValue || code.Length != 8 || !code.All(char.IsAsciiDigit)) { message = "Enter the eight-digit code."; return; }
+        busy = true; message = null;
+        try
+        {
+            var result = await Identity.RequestVerifiedEmailTokenAsync(email, challenge.Value, code);
+            code = "";
+            if (result.StatusCode != HttpStatusCode.OK || string.IsNullOrWhiteSpace(result.Token))
+            { message = "Verification failed. Check the code or request a new one."; return; }
+            assertion = result.Token;
+            challenge = null;
+            await CompleteCore();
+        }
+        catch { code = ""; message = "Sign-in is currently unavailable. Please retry."; }
+        finally { busy = false; }
+    }
+
+    private async Task Complete()
+    {
+        if (busy || assertion is null) return;
+        busy = true; message = null;
+        try { await CompleteCore(); }
+        catch { message = "The sign-in service is currently unavailable. Retry sign in or start again."; }
+        finally { busy = false; }
+    }
+
+    private async Task CompleteCore()
+    {
+        if (assertion is null) return;
+        var result = await Authenticator.CompleteLoginAsync(assertion, remember);
+        if (result.IsSuccess)
+        {
+            assertion = null; registrationRequired = false;
+            Navigation.NavigateTo("/customers");
+        }
+        else if (result.OAuthError == "registration_required") { registrationRequired = true; message = null; }
+        else if (result.OAuthError is "invalid_grant" or "invalid_client" or "invalid_target")
+        { assertion = null; registrationRequired = false; message = "Sign-in could not be accepted. Start again."; }
+        else message = "Sign-in is temporarily unavailable. Retry without requesting another code.";
+    }
+
+    private async Task Register()
+    {
+        if (busy || assertion is null || string.IsNullOrWhiteSpace(businessName)) return;
+        busy = true; message = null;
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, Settings.PlatformHost + "/biller/registration")
+            {
+                Content = JsonContent.Create(new { businessName, currency, culture, timeZone })
+            };
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", assertion);
+            request.Headers.TryAddWithoutValidation("X-Invoicing-Application", Settings.Application.ToString("D"));
+            request.SetBrowserRequestOption("redirect", "error");
+            using var response = await Clients.CreateClient().SendAsync(request);
+            if (response.IsSuccessStatusCode) { registrationRequired = false; await CompleteCore(); }
+            else if (response.StatusCode == HttpStatusCode.Unauthorized) { assertion = null; registrationRequired = false; message = "Your sign-in expired. Start again."; }
+            else if (response.StatusCode == HttpStatusCode.Conflict) message = "These billing details conflict with an existing registration. Check your details.";
+            else if (response.StatusCode == HttpStatusCode.BadRequest) message = "Check the required billing details.";
+            else message = "Registration could not be confirmed. Retry with the same details.";
+        }
+        catch { message = "Registration could not be confirmed. Retry with the same details."; }
+        finally { busy = false; }
+    }
+
+    private async Task Reset()
+    {
+        if (busy) return;
+        assertion = null; challenge = null; code = ""; email = ""; businessName = ""; registrationRequired = false; message = null;
+        await Authenticator.LogoutAsync();
+    }
+}
