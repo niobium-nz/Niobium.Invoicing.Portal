@@ -1,13 +1,11 @@
-﻿using System.Text;
-using System.Text.Json;
+﻿using Niobium.Finance;
+using System.Text;
 
 namespace Niobium.Invoicing
 {
     internal class InvoicingPlatformService(IHttpClientFactory httpClientFactory)
         : IInvoicingPlatformService
     {
-        private static readonly JsonSerializerOptions serializationOptions = new(JsonSerializerDefaults.Web);
-
         public async Task IssueInvoiceAsync(Invoice invoice, IEnumerable<InvoiceItem> invoiceItems, CancellationToken cancellationToken = default)
         {
             await SendRequest(HttpMethod.Post, "/invoices", new IssueInvoiceRequest
@@ -15,7 +13,7 @@ namespace Niobium.Invoicing
                 InvoiceID = invoice.GetID(),
                 BilleeID = invoice.Billee,
                 BillerID = invoice.Biller,
-                InvoiceItems = [.. invoiceItems],
+                InvoiceItems = [.. invoiceItems.Where(i => i.Quantity > 0 && i.UnitPriceCents > 0)],
                 Particulars = invoice.Particulars,
                 Reference = invoice.Reference,
                 InvoiceCycle = invoice.InvoiceCycle,
@@ -25,6 +23,8 @@ namespace Niobium.Invoicing
                 Terms = invoice.Terms,
                 PaymentInstructions = invoice.PaymentInstructions,
                 NotifyBillee = false,
+                Settled = new Amount(invoice.SettledCents, invoice.GrandTotalCurrency),
+                Tenant = invoice.Tenant,
             }, cancellationToken);
         }
 
@@ -33,7 +33,7 @@ namespace Niobium.Invoicing
             HttpRequestMessage requestMessage = new(method, uri)
             {
                 Content = new StringContent(
-                    System.Text.Json.JsonSerializer.Serialize(request, serializationOptions),
+                    JsonMarshaller.Marshall(request),
                     Encoding.UTF8,
                     "application/json")
             };

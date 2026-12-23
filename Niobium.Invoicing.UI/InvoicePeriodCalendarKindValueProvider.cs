@@ -10,6 +10,7 @@ namespace Niobium.Invoicing.UI
             {
                 switch (viewModel.InvoiceCycle)
                 {
+                    case InvoiceCycle.Once:
                     case InvoiceCycle.Daily:
                         return CalendarKind.Day;
                     case InvoiceCycle.Monthly:

@@ -1,5 +1,4 @@
-﻿using Niobium;
-using Niobium.Channel;
+﻿using Niobium.Channel;
 using Niobium.Channel.Identity;
 using Niobium.Identity;
 
