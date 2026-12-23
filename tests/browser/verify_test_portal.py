@@ -11,6 +11,7 @@ from playwright.sync_api import sync_playwright
 APP = '5477d2db-2bdb-4488-9742-df4ea7c18225'
 IDENTITY = 'test.api.identity.niobium.co.nz'
 INVOICE = 'test.api.invoicing.niobium.co.nz'
+TEST_TABLE = 'niobiuminvoicingstdtest.table.core.windows.net'
 
 
 def read_row(email, absent=False):
@@ -56,15 +57,19 @@ def main():
     with sync_playwright() as p:
         browser = p.chromium.launch(channel='chrome', headless=True)
         context = browser.new_context()
-        # Disallow all production service traffic, even if an incorrect UI config is deployed.
+        # Permit only the chosen local origin and the three exact TEST HTTPS hosts.
+        # A wrong-tier resource grant or unexpected external request is aborted before
+        # credentials/queries can be sent there.
         prohibited = []
         def guard(route):
-            host = urlsplit(route.request.url).hostname
-            if host in ('api.invoicing.niobium.co.nz', 'api.identity.niobium.co.nz'):
-                route.abort()
-                prohibited.append(host)
+            u = urlsplit(route.request.url)
+            local = (u.scheme, u.hostname, u.port) == (origin.scheme, origin.hostname, origin.port)
+            test = u.scheme == 'https' and u.port in (None, 443) and u.hostname in (IDENTITY, INVOICE, TEST_TABLE)
+            if local or test:
+                route.continue_()
                 return
-            route.continue_()
+            prohibited.append(u.hostname or 'unknown')
+            route.abort()
         context.route('**/*', guard)
         page = context.new_page()
         exchanges = []
@@ -79,7 +84,7 @@ def main():
             if endpoint(response, INVOICE, '/rsas'):
                 resources.append(response.status)
             url = urlsplit(response.url)
-            if url.hostname == 'niobiuminvoicingstdtest.table.core.windows.net' and response.request.method == 'GET':
+            if url.hostname == TEST_TABLE and response.request.method == 'GET':
                 # Do not retain SAS query secrets; record only the table name, status and owner-filter match.
                 table_reads.append((url.path.split('/')[-1].split('(')[0], response.status,
                     owner is not None and owner.lower() in ' '.join(parse_qs(url.query).get('$filter', [])).lower()))
