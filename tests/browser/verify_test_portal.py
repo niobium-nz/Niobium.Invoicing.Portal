@@ -5,7 +5,6 @@ import base64
 import json
 import subprocess
 import uuid
-from datetime import datetime, timezone
 from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright
 
@@ -101,24 +100,19 @@ def main():
         page.wait_for_timeout(3000)
         assert len(exchanges) > prior and exchanges[-1][0] == 'POST' and exchanges[-1][1] == 200
         steps.append('cached-assertion-renewal')
-        # Exercise the expiry path by moving ONLY the isolated browser clock; do not edit or mint tokens.
+        # Only record lifetime metadata; advancing browser time alone would make the
+        # server's fresh token look expired too. Use a real expiry test in a bounded
+        # subsequent run if the deployed lifetime leaves enough time.
         def expiry(cache_key):
             jwt = page.evaluate("key => localStorage.getItem(key)", cache_key)
             part = jwt.split('.')[1]
             return json.loads(base64.urlsafe_b64decode(part + '=' * (-len(part) % 4)))['exp']
         access_expiry, assertion_expiry = expiry('accessToken'), expiry('idToken')
-        if access_expiry + 360 < assertion_expiry:
-            page.clock.install(time=datetime.fromtimestamp(access_expiry + 360, tz=timezone.utc))
-            prior = len(exchanges)
-            page.reload(wait_until='domcontentloaded', timeout=120000)
-            page.get_by_role('heading', name='Customers').wait_for(timeout=90000)
-            page.wait_for_timeout(3000)
-            assert len(exchanges) > prior and exchanges[-1][0] == 'POST' and exchanges[-1][1] == 200
-            steps.append('expired-access-token-renewal')
+        expiry_gap_seconds = assertion_expiry - access_expiry
         # A real cached older WASM artifact and deployment origin remain separate acceptance cases.
         assert 200 in resources, 'No successful owned-resource SAS observed.'
         steps.append('owned-resource-sas')
-        print(json.dumps({'steps': steps, 'exchangeMethodsAndStatuses': exchanges, 'resourceStatuses': resources, 'browser': browser.version}))
+        print(json.dumps({'steps': steps, 'exchangeMethodsAndStatuses': exchanges, 'resourceStatuses': resources, 'browser': browser.version, 'accessAssertionExpiryGapSeconds': expiry_gap_seconds}))
         context.close()
         browser.close()
 
