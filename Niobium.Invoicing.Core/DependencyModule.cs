@@ -3,7 +3,6 @@ using Niobium.Channel;
 using Niobium.Channel.Profile;
 using Niobium.Database.StorageTable;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Niobium.Invoicing
 {
@@ -31,7 +30,8 @@ namespace Niobium.Invoicing
             // and table client factory, registering only the closed types used here.
             // Use the existing CLR activation contract: the DTOs have C# required members,
             // while the table repository fills those values during deserialization.
-            services.RemoveAll(typeof(IRepository<>));
+            for (int i = services.Count - 1; i >= 0; i--)
+                if (services[i].ServiceType == typeof(IRepository<>)) services.RemoveAt(i);
             services.AddTransient(typeof(IRepository<Billee>), typeof(CloudTableRepository<>).MakeGenericType(typeof(Billee)));
             services.AddTransient(typeof(IRepository<Invoice>), typeof(CloudTableRepository<>).MakeGenericType(typeof(Invoice)));
             services.AddTransient(typeof(IRepository<InvoiceItem>), typeof(CloudTableRepository<>).MakeGenericType(typeof(InvoiceItem)));
