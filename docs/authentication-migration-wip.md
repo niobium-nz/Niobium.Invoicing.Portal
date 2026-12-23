@@ -13,3 +13,23 @@ Mac (needed because cloud WASM task host failed) compiled/published framework ca
 The first live browser challenge reached deployed TEST Identity (HTTP 202) but the configured Mac lacked the exact TEST Login read permission; the owner-authorized permanent Storage Table Data Reader assignment on `niobiumidentitystdtest/Login` is verified effective by a fresh nonexistent synthetic row now returning ResourceNotFound. No real mailbox or production resources were used; first attempt stopped before code redemption and customer data. A new fixture address is generated for every browser test.
 
 A controlled offline browser reached successful application exchange after a registration-required response but a stale authentication state provider left the next route blank. The framework worker is fixing its shared Blazor service lifetime so the notifying event handler and actual provider are identical. Real TEST browser acceptance and expiry/renewal must rerun on the updated shared package. This WIP branch is not a completed deployment.
+
+## Verified local candidate evidence
+
+Owner confirmed the Portal only runs locally in development, with no pre-existing website deployment. Consequently the target is a real local Release browser artifact against the deployed matching TEST API; no new host or PROD registration/config/deployment.
+
+Framework source `07b0ac2eaaa60fe3cd1a80465f31b4b6895968fe` (PR #22), locally packed candidate `5.0.999-auth109test4`; Portal source `f59060e` (plus local candidate package pin/lock refresh); actual API health `ready`, commit `cd1c1cf452339a8ab470c0af544301ae4c9053cd`. .NET SDK 10.0.405, Chrome 155.0.8059.85, loopback Release artifact exercising compressed loader. On two distinct generated synthetic TEST billers:
+
+| Check | Remembered | Non-remembered |
+| --- | --- | --- |
+| Email challenge request | POST 202 | POST 202 |
+| Identity assertion | POST /auth 200, consumed exact challenge | same |
+| App exchange before registration | POST /token form, 400 OAuth JSON | same |
+| Enrollment | POST /biller/registration 201 | same |
+| App exchange | POST /token form, 200 OAuth JSON | same |
+| Protected screens | Billee GET 200 and Invoice GET 200, verified subject's own partition; two successful SAS GETs | same |
+| Cached token renewal | removed cached access token only; browser reload POST /token 200, Billee GET 200 and SAS 200 | no nonempty saved Identity/access/resource tokens |
+
+Observed live assertion expiry preceded the renewed access-token expiry by 25,214 seconds. The real renewal test used a still-valid remembered assertion and removed the cached access token; it did not claim actual elapsed server-side token expiration. Both tokens expiring requires sign-in. The separate controlled offline Release browser fixture moved only test-browser time beyond a fixture access token's expiry while a fixture assertion remained valid: 3 POST exchanges, 2 successful fixture SAS requests, 2 fixture table reads, protected view before and after expiry; all external traffic intercepted. Exact candidate 07b0ac2 verified this independently of the earlier diagnostic probe.
+
+No real email sent, customer records accessed, invoice issued or production site/config updated. The next required gate is the exact public NuGet package release, locked rebuild of reviewed Portal source, and repeated browser verification using the final package; then normal PR review/merge.
