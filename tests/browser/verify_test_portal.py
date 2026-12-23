@@ -53,6 +53,7 @@ def main():
             if host in ('api.invoicing.niobium.co.nz', 'api.identity.niobium.co.nz'):
                 route.abort()
                 prohibited.append(host)
+                return
             route.continue_()
         context.route('**/*', guard)
         page = context.new_page()

@@ -130,6 +130,7 @@ else
                 Content = JsonContent.Create(new { businessName, currency, culture, timeZone })
             };
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", assertion);
+            request.Headers.CacheControl = new CacheControlHeaderValue { NoStore = true };
             request.Headers.TryAddWithoutValidation("X-Invoicing-Application", Settings.Application.ToString("D"));
             request.SetBrowserRequestOption("redirect", "error");
             using var response = await Clients.CreateClient().SendAsync(request);
