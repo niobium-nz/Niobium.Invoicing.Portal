@@ -69,9 +69,13 @@ def main():
         state['bad'].append(r.method+':'+(u.hostname or 'unknown')+u.path.split('?')[0]); route.abort()
     with sync_playwright() as p:
         browser=p.chromium.launch(channel=os.environ.get('PLAYWRIGHT_CHANNEL', 'chrome'),headless=True)
-        context=browser.new_context(); context.route('**/*',route_fixture); page=context.new_page(); page.on('console',lambda m: print('fixture-console-error:'+m.text[:400],flush=True) if m.type=='error' else None)
+        context=browser.new_context(); context.add_init_script("if(!sessionStorage.getItem('portal-fixture-seeded')){localStorage.setItem('idToken','legacy-dummy');localStorage.setItem('accessToken','legacy-dummy');localStorage.setItem('resourceTokens','legacy-dummy');sessionStorage.setItem('portal-fixture-seeded','1')}")
+        # Seed once before the initial navigation, never on later reload.
+        context.route('**/*',route_fixture); page=context.new_page(); page.on('console',lambda m: print('fixture-console-error:'+m.text[:400],flush=True) if m.type=='error' else None)
         page.goto(sys.argv[1]+'/login',timeout=120000)
-        page.locator('#email').wait_for(timeout=120000); page.locator('#email').fill('offline@example.invalid')
+        page.locator('#email').wait_for(timeout=120000)
+        assert page.evaluate("() => ['idToken','accessToken','resourceTokens'].every(k=>localStorage.getItem(k) !== 'legacy-dummy')")
+        page.locator('#email').fill('offline@example.invalid')
         page.get_by_text('Remember this sign-in on this browser').click(); page.get_by_role('button',name='Request code').click()
         page.locator('#code').fill('12345678'); page.get_by_role('button',name='Sign in',exact=True).click()
         page.locator('#business-name').fill('Synthetic offline'); page.get_by_role('button',name='Register and sign in').click()
