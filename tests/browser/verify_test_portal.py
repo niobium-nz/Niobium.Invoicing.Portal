@@ -5,7 +5,7 @@ import base64
 import json
 import subprocess
 import uuid
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, parse_qs
 from playwright.sync_api import sync_playwright
 
 APP = '5477d2db-2bdb-4488-9742-df4ea7c18225'
@@ -68,6 +68,8 @@ def main():
         page = context.new_page()
         exchanges = []
         resources = []
+        table_reads = []
+        owner = None
         def response_seen(response):
             if endpoint(response, INVOICE, '/token'):
                 exchanges.append((response.request.method, response.status,
@@ -75,6 +77,11 @@ def main():
                                   response.request.headers.get('content-type', '').split(';')[0]))
             if endpoint(response, INVOICE, '/rsas'):
                 resources.append(response.status)
+            url = urlsplit(response.url)
+            if url.hostname == 'niobiuminvoicingstdtest.table.core.windows.net' and response.request.method == 'GET':
+                # Do not retain SAS query secrets; record only the table name, status and owner-filter match.
+                table_reads.append((url.path.split('/')[-1].split('(')[0], response.status,
+                    owner is not None and owner.lower() in ' '.join(parse_qs(url.query).get('$filter', [])).lower()))
         page.on('response', response_seen)
         page.goto(args.origin.rstrip('/') + '/login', wait_until='domcontentloaded', timeout=120000)
         page.locator('#email').wait_for(timeout=120000)
@@ -95,6 +102,7 @@ def main():
         assert verified.value.status == 200
         verified_row = read_row(email)
         assert not verified_row.get('RegistrationPending') and not verified_row.get('TestEmailCode') and uuid.UUID(verified_row['User']).int != 0
+        owner = str(uuid.UUID(verified_row['User']))
         steps.append('verified-email')
         page.get_by_role('heading', name='Register as a biller').wait_for(timeout=90000)
         page.locator('#business-name').fill('Synthetic Portal acceptance')
@@ -106,16 +114,25 @@ def main():
         page.get_by_role('heading', name='Customers').wait_for(timeout=90000)
         steps.append('registered-and-authenticated')
         page.wait_for_timeout(3000)
+        page.get_by_role('link', name='Invoices').click()
+        page.get_by_role('heading', name='Invoices').wait_for(timeout=90000)
+        page.wait_for_timeout(3000)
+        page.get_by_role('link', name='Customers').click()
+        page.get_by_role('heading', name='Customers').wait_for(timeout=90000)
         assert exchanges and all(x[0] == 'POST' and x[3] == 'application/x-www-form-urlencoded' for x in exchanges)
         assert any(x[1] == 200 and x[2] == 'application/json' for x in exchanges)
         assert not prohibited
         print(json.dumps({'exchangeMethodsAndStatuses': exchanges, 'resourceStatuses': resources}), flush=True)
         assert 200 in resources, 'No successful owned-resource SAS observed.'
+        # Both read-only protected screens must query the verified subject partition.
+        print(json.dumps({'tableReads': table_reads}), flush=True)
+        assert any('Billee' in name and status == 200 and own for name,status,own in table_reads)
+        assert any('Invoice' in name and status == 200 and own for name,status,own in table_reads)
         if args.no_remember:
             empty = page.evaluate("() => ['idToken','accessToken','resourceTokens'].every(key => [null, '', '{}'].includes(localStorage.getItem(key)))")
             assert empty, 'Non-remembered session persisted credentials.'
             steps += ['owned-resource-sas', 'no-remember-cache-empty']
-            print(json.dumps({'steps': steps, 'exchangeMethodsAndStatuses': exchanges, 'resourceStatuses': resources, 'browser': browser.version}))
+            print(json.dumps({'steps': steps, 'exchangeMethodsAndStatuses': exchanges, 'resourceStatuses': resources, 'tableReads': table_reads, 'browser': browser.version}))
             context.close(); browser.close()
             return
         # The old shared browser cache used the same keys. An absent cached access token
@@ -140,7 +157,7 @@ def main():
         # A real cached older WASM artifact and deployment origin remain separate acceptance cases.
         assert not prohibited
         steps.append('owned-resource-sas')
-        print(json.dumps({'steps': steps, 'exchangeMethodsAndStatuses': exchanges, 'resourceStatuses': resources, 'browser': browser.version, 'accessAssertionExpiryGapSeconds': expiry_gap_seconds}))
+        print(json.dumps({'steps': steps, 'exchangeMethodsAndStatuses': exchanges, 'resourceStatuses': resources, 'tableReads': table_reads, 'browser': browser.version, 'accessAssertionExpiryGapSeconds': expiry_gap_seconds}))
         context.close()
         browser.close()
 
