@@ -1,0 +1,23 @@
+name: Portal checks
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  release-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.405'
+      - name: Configure TEST release
+        run: cp Niobium.Invoicing.Portal/config/appsettings.test.example.json Niobium.Invoicing.Portal/wwwroot/appsettings.json
+      - run: dotnet restore Niobium.Invoicing.Portal/Niobium.Invoicing.Portal.csproj --locked-mode
+      - run: dotnet publish Niobium.Invoicing.Portal/Niobium.Invoicing.Portal.csproj -c Release --no-restore -o $RUNNER_TEMP/portal-test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: portal-test-release
+          path: ${{ runner.temp }}/portal-test/wwwroot
+          if-no-files-found: error
