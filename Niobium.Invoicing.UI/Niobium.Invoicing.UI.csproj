@@ -10,7 +10,7 @@
     <ProjectReference Include="..\Niobium.Invoicing.Core\Niobium.Invoicing.Core.csproj" />
     <PackageReference Include="Niobium.Channel" Version="5.0.0" />
     <PackageReference Include="Niobium.Finance" Version="5.0.0" />
-    <PackageReference Include="Niobium.Identity" Version="5.0.0" />
+    <PackageReference Include="Niobium.Identity" Version="5.0.120" />
   </ItemGroup>
 
 </Project>

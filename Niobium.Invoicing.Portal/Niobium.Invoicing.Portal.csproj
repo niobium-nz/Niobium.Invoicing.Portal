@@ -17,8 +17,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Niobium.Channel.Blazor.Fluent" Version="5.0.0" />
-    <PackageReference Include="Niobium.Channel.Identity.Blazor" Version="5.0.0" />
+    <PackageReference Include="Niobium.Channel.Blazor.Fluent" Version="5.0.120" />
+    <PackageReference Include="Niobium.Channel.Identity.Blazor" Version="5.0.120" />
     <ProjectReference Include="..\Niobium.Invoicing.Core\Niobium.Invoicing.Core.csproj" />
     <ProjectReference Include="..\Niobium.Invoicing.UI\Niobium.Invoicing.UI.csproj" />
   </ItemGroup>
