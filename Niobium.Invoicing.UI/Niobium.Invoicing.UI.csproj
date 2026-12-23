@@ -1,17 +1,16 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net9.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Niobium.Invoicing.Core\Niobium.Invoicing.Core.csproj" />
-    <PackageReference Include="Niobium.Billing.Abstractions" Version="1.0.39" />
-    <PackageReference Include="Niobium.Channel" Version="3.4.30" />
-    <PackageReference Include="Niobium.Finance" Version="3.4.30" />
-    <PackageReference Include="Niobium.Identity" Version="3.4.30" />
+    <PackageReference Include="Niobium.Channel" Version="5.0.0" />
+    <PackageReference Include="Niobium.Finance" Version="5.0.0" />
+    <PackageReference Include="Niobium.Identity" Version="5.0.0" />
   </ItemGroup>
 
 </Project>

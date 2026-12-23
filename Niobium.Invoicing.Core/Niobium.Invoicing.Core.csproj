@@ -1,19 +1,19 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net9.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <RootNamespace>Niobium.Invoicing</RootNamespace>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="9.0.19" />
-    <PackageReference Include="Niobium.Channel.Identity" Version="3.4.30" />
-    <PackageReference Include="Niobium.Database.StorageTable" Version="3.4.30" />
-    <PackageReference Include="Niobium.Channel.Profile" Version="3.4.30" />
-    <PackageReference Include="Niobium.Invoicing.Contracts" Version="1.0.106" />
-    <PackageReference Include="Niobium.Messaging" Version="3.4.30" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.16" />
+    <PackageReference Include="Niobium.Channel.Identity" Version="5.0.0" />
+    <PackageReference Include="Niobium.Database.StorageTable" Version="5.0.0" />
+    <PackageReference Include="Niobium.Channel.Profile" Version="5.0.0" />
+    <PackageReference Include="Niobium.Invoicing.Contracts" Version="2.0.113" />
+    <PackageReference Include="Niobium.Messaging" Version="5.0.0" />
   </ItemGroup>
 
 </Project>
