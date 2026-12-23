@@ -13,19 +13,27 @@ IDENTITY = 'test.api.identity.niobium.co.nz'
 INVOICE = 'test.api.invoicing.niobium.co.nz'
 
 
-def read_code(email, expected):
+def read_row(email, absent=False):
     command = ['az', 'storage', 'entity', 'show', '--account-name', 'niobiumidentitystdtest',
                '--table-name', 'Login', '--partition-key', '60|' + APP, '--row-key', 'synthetic|' + email,
-               '--auth-mode', 'login', '--select', 'Challenge', 'TestEmailCode', 'SentAt', 'RegistrationPending',
+               '--auth-mode', 'login', '--select', 'Challenge', 'TestEmailCode', 'SentAt', 'RegistrationPending', 'User',
                '--output', 'json', '--only-show-errors']
-    try:
-        row = json.loads(subprocess.check_output(command, stderr=subprocess.DEVNULL, timeout=40))
-        code = row.get('TestEmailCode')
-        if uuid.UUID(row['Challenge']) != uuid.UUID(expected) or not row.get('RegistrationPending') or not isinstance(code, str) or len(code) != 8 or not code.isascii() or not code.isdigit():
-            raise RuntimeError('Synthetic TEST verification row did not match this challenge.')
-        return code
-    except Exception:
-        raise RuntimeError('Unable to inspect the dedicated TEST Login row; check the existing reader permission.') from None
+    result = subprocess.run(command, capture_output=True, text=True, timeout=40)
+    if absent:
+        if result.returncode != 0 and 'ResourceNotFound' in result.stderr:
+            return
+        raise RuntimeError('A fresh synthetic TEST Login row must be absent and the existing reader effective.')
+    if result.returncode != 0:
+        raise RuntimeError('Unable to inspect the dedicated TEST Login row; check the existing reader permission.')
+    return json.loads(result.stdout)
+
+
+def read_code(email, expected):
+    row = read_row(email)
+    code = row.get('TestEmailCode')
+    if uuid.UUID(row['Challenge']) != uuid.UUID(expected) or not row.get('RegistrationPending') or not isinstance(code, str) or len(code) != 8 or not code.isascii() or not code.isdigit():
+        raise RuntimeError('Synthetic TEST verification row did not match this challenge.')
+    return code
 
 
 def endpoint(response, host, path):
@@ -43,6 +51,7 @@ def main():
         raise RuntimeError('Use only an explicitly TEST or loopback Portal origin.')
     email = 'ivc-' + uuid.uuid4().hex + '@test.invalid'
     steps = []
+    read_row(email, absent=True)
     with sync_playwright() as p:
         browser = p.chromium.launch(channel='chrome', headless=True)
         context = browser.new_context()
@@ -84,6 +93,8 @@ def main():
         del code
         print(json.dumps({'assertionHttpStatus': verified.value.status}), flush=True)
         assert verified.value.status == 200
+        verified_row = read_row(email)
+        assert not verified_row.get('RegistrationPending') and not verified_row.get('TestEmailCode') and uuid.UUID(verified_row['User']).int != 0
         steps.append('verified-email')
         page.get_by_role('heading', name='Register as a biller').wait_for(timeout=90000)
         page.locator('#business-name').fill('Synthetic Portal acceptance')
