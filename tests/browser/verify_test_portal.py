@@ -1,0 +1,131 @@
+#!/usr/bin/env python3
+"""Real TEST browser acceptance. No credentials, email codes or response bodies are persisted."""
+import argparse
+import base64
+import json
+import subprocess
+import uuid
+from datetime import datetime, timezone
+from urllib.parse import urlsplit
+from playwright.sync_api import sync_playwright
+
+APP = '5477d2db-2bdb-4488-9742-df4ea7c18225'
+IDENTITY = 'test.api.identity.niobium.co.nz'
+INVOICE = 'test.api.invoicing.niobium.co.nz'
+
+
+def read_code(email, expected):
+    command = ['az', 'storage', 'entity', 'show', '--account-name', 'niobiumidentitystdtest',
+               '--table-name', 'Login', '--partition-key', '60|' + APP, '--row-key', 'synthetic|' + email,
+               '--auth-mode', 'login', '--select', 'Challenge', 'TestEmailCode', 'SentAt', 'RegistrationPending',
+               '--output', 'json', '--only-show-errors']
+    try:
+        row = json.loads(subprocess.check_output(command, stderr=subprocess.DEVNULL, timeout=40))
+        code = row.get('TestEmailCode')
+        if uuid.UUID(row['Challenge']) != uuid.UUID(expected) or not row.get('RegistrationPending') or not isinstance(code, str) or len(code) != 8 or not code.isascii() or not code.isdigit():
+            raise RuntimeError('Synthetic TEST verification row did not match this challenge.')
+        return code
+    except Exception:
+        raise RuntimeError('Unable to inspect the dedicated TEST Login row; check the existing reader permission.') from None
+
+
+def endpoint(response, host, path):
+    url = urlsplit(response.url)
+    return url.hostname == host and url.path == path
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('origin', help='Verified TEST Portal origin or isolated local Release server')
+    args = parser.parse_args()
+    origin = urlsplit(args.origin)
+    if origin.scheme not in ('http', 'https') or origin.hostname not in ('localhost', '127.0.0.1') and not origin.hostname.startswith('test.'):
+        raise RuntimeError('Use only an explicitly TEST or loopback Portal origin.')
+    email = 'ivc-' + uuid.uuid4().hex + '@test.invalid'
+    steps = []
+    with sync_playwright() as p:
+        browser = p.chromium.launch(channel='chrome', headless=True)
+        context = browser.new_context()
+        # Disallow all production service traffic, even if an incorrect UI config is deployed.
+        def guard(route):
+            host = urlsplit(route.request.url).hostname
+            if host in ('api.invoicing.niobium.co.nz', 'api.identity.niobium.co.nz'):
+                route.abort()
+                raise RuntimeError('Production service request attempted by TEST browser.')
+            route.continue_()
+        context.route('**/*', guard)
+        page = context.new_page()
+        exchanges = []
+        resources = []
+        def response_seen(response):
+            if endpoint(response, INVOICE, '/token'):
+                exchanges.append((response.request.method, response.status,
+                                  response.headers.get('content-type', '').split(';')[0],
+                                  response.request.headers.get('content-type', '').split(';')[0]))
+            if endpoint(response, INVOICE, '/rsas'):
+                resources.append(response.status)
+        page.on('response', response_seen)
+        page.goto(args.origin.rstrip('/') + '/login', wait_until='domcontentloaded', timeout=120000)
+        page.locator('#email').wait_for(timeout=120000)
+        page.locator('#email').fill(email)
+        page.get_by_text('Remember this sign-in on this browser').click()
+        with page.expect_response(lambda r: endpoint(r, IDENTITY, '/applications/' + APP + '/email-challenges') and r.request.method == 'POST', timeout=90000) as request:
+            page.get_by_role('button', name='Request code').click()
+        result = request.value
+        assert result.status == 202
+        code = read_code(email, result.json()['challengeId'])
+        page.locator('#code').fill(code)
+        with page.expect_response(lambda r: endpoint(r, IDENTITY, '/auth') and r.request.method == 'POST', timeout=90000) as verified:
+            page.get_by_role('button', name='Sign in', exact=True).click()
+        del code
+        assert verified.value.status == 200
+        steps.append('verified-email')
+        page.get_by_role('heading', name='Register as a biller').wait_for(timeout=90000)
+        page.locator('#business-name').fill('Synthetic Portal acceptance')
+        with page.expect_response(lambda r: endpoint(r, INVOICE, '/biller/registration') and r.request.method == 'POST', timeout=90000) as registered:
+            page.get_by_role('button', name='Register and sign in').click()
+        assert registered.value.status in (200, 201)
+        page.wait_for_url('**/customers', timeout=90000)
+        page.get_by_role('heading', name='Customers').wait_for(timeout=90000)
+        steps.append('registered-and-authenticated')
+        page.wait_for_timeout(3000)
+        assert exchanges and all(x[0] == 'POST' and x[3] == 'application/x-www-form-urlencoded' for x in exchanges)
+        assert any(x[1] == 200 and x[2] == 'application/json' for x in exchanges)
+        # The old shared browser cache used the same keys. An absent cached access token
+        # with retained verified Identity assertion exercises the shared refresh path.
+        # The actual expired-token path is a separate acceptance case if lifetimes permit.
+        page.evaluate("localStorage.removeItem('accessToken')")
+        prior = len(exchanges)
+        page.reload(wait_until='domcontentloaded', timeout=120000)
+        page.get_by_role('heading', name='Customers').wait_for(timeout=90000)
+        page.wait_for_timeout(3000)
+        assert len(exchanges) > prior and exchanges[-1][0] == 'POST' and exchanges[-1][1] == 200
+        steps.append('cached-assertion-renewal')
+        # Exercise the expiry path by moving ONLY the isolated browser clock; do not edit or mint tokens.
+        def expiry(cache_key):
+            jwt = page.evaluate("key => localStorage.getItem(key)", cache_key)
+            part = jwt.split('.')[1]
+            return json.loads(base64.urlsafe_b64decode(part + '=' * (-len(part) % 4)))['exp']
+        access_expiry, assertion_expiry = expiry('accessToken'), expiry('idToken')
+        if access_expiry + 360 < assertion_expiry:
+            page.clock.install(time=datetime.fromtimestamp(access_expiry + 360, tz=timezone.utc))
+            prior = len(exchanges)
+            page.reload(wait_until='domcontentloaded', timeout=120000)
+            page.get_by_role('heading', name='Customers').wait_for(timeout=90000)
+            page.wait_for_timeout(3000)
+            assert len(exchanges) > prior and exchanges[-1][0] == 'POST' and exchanges[-1][1] == 200
+            steps.append('expired-access-token-renewal')
+        # A real cached older WASM artifact and deployment origin remain separate acceptance cases.
+        assert 200 in resources, 'No successful owned-resource SAS observed.'
+        steps.append('owned-resource-sas')
+        print(json.dumps({'steps': steps, 'exchangeMethodsAndStatuses': exchanges, 'resourceStatuses': resources, 'browser': browser.version}))
+        context.close()
+        browser.close()
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except Exception as exception:
+        # Avoid Playwright request body or locators with private data in exceptions.
+        raise SystemExit('Portal acceptance failed: ' + type(exception).__name__) from None
