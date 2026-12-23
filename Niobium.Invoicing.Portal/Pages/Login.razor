@@ -133,6 +133,7 @@ else
             request.Headers.CacheControl = new CacheControlHeaderValue { NoStore = true };
             request.Headers.TryAddWithoutValidation("X-Invoicing-Application", Settings.Application.ToString("D"));
             request.SetBrowserRequestOption("redirect", "error");
+            request.SetBrowserRequestOption("cache", "no-store");
             using var response = await Clients.CreateClient().SendAsync(request);
             if (response.IsSuccessStatusCode) { registrationRequired = false; await CompleteCore(); }
             else if (response.StatusCode == HttpStatusCode.Unauthorized) { assertion = null; registrationRequired = false; message = "Your sign-in expired. Start again."; }
