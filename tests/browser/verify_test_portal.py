@@ -75,18 +75,21 @@ def main():
         with page.expect_response(lambda r: endpoint(r, IDENTITY, '/applications/' + APP + '/email-challenges') and r.request.method == 'POST', timeout=90000) as request:
             page.get_by_role('button', name='Request code').click()
         result = request.value
+        print(json.dumps({'challengeHttpStatus': result.status}), flush=True)
         assert result.status == 202
         code = read_code(email, result.json()['challengeId'])
         page.locator('#code').fill(code)
         with page.expect_response(lambda r: endpoint(r, IDENTITY, '/auth') and r.request.method == 'POST', timeout=90000) as verified:
             page.get_by_role('button', name='Sign in', exact=True).click()
         del code
+        print(json.dumps({'assertionHttpStatus': verified.value.status}), flush=True)
         assert verified.value.status == 200
         steps.append('verified-email')
         page.get_by_role('heading', name='Register as a biller').wait_for(timeout=90000)
         page.locator('#business-name').fill('Synthetic Portal acceptance')
         with page.expect_response(lambda r: endpoint(r, INVOICE, '/biller/registration') and r.request.method == 'POST', timeout=90000) as registered:
             page.get_by_role('button', name='Register and sign in').click()
+        print(json.dumps({'registrationHttpStatus': registered.value.status}), flush=True)
         assert registered.value.status in (200, 201)
         page.wait_for_url('**/customers', timeout=90000)
         page.get_by_role('heading', name='Customers').wait_for(timeout=90000)
@@ -95,6 +98,7 @@ def main():
         assert exchanges and all(x[0] == 'POST' and x[3] == 'application/x-www-form-urlencoded' for x in exchanges)
         assert any(x[1] == 200 and x[2] == 'application/json' for x in exchanges)
         assert not prohibited
+        print(json.dumps({'exchangeMethodsAndStatuses': exchanges, 'resourceStatuses': resources}), flush=True)
         assert 200 in resources, 'No successful owned-resource SAS observed.'
         if args.no_remember:
             empty = page.evaluate("() => ['idToken','accessToken','resourceTokens'].every(key => [null, '', '{}'].includes(localStorage.getItem(key)))")
