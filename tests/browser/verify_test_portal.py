@@ -36,6 +36,7 @@ def endpoint(response, host, path):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('origin', help='Verified TEST Portal origin or isolated local Release server')
+    parser.add_argument('--no-remember', action='store_true', help='Prove transient browser session retains no saved tokens or SAS')
     args = parser.parse_args()
     origin = urlsplit(args.origin)
     if origin.scheme not in ('http', 'https') or origin.hostname not in ('localhost', '127.0.0.1') and not origin.hostname.startswith('test.'):
@@ -46,11 +47,12 @@ def main():
         browser = p.chromium.launch(channel='chrome', headless=True)
         context = browser.new_context()
         # Disallow all production service traffic, even if an incorrect UI config is deployed.
+        prohibited = []
         def guard(route):
             host = urlsplit(route.request.url).hostname
             if host in ('api.invoicing.niobium.co.nz', 'api.identity.niobium.co.nz'):
                 route.abort()
-                raise RuntimeError('Production service request attempted by TEST browser.')
+                prohibited.append(host)
             route.continue_()
         context.route('**/*', guard)
         page = context.new_page()
@@ -67,7 +69,8 @@ def main():
         page.goto(args.origin.rstrip('/') + '/login', wait_until='domcontentloaded', timeout=120000)
         page.locator('#email').wait_for(timeout=120000)
         page.locator('#email').fill(email)
-        page.get_by_text('Remember this sign-in on this browser').click()
+        if not args.no_remember:
+            page.get_by_text('Remember this sign-in on this browser').click()
         with page.expect_response(lambda r: endpoint(r, IDENTITY, '/applications/' + APP + '/email-challenges') and r.request.method == 'POST', timeout=90000) as request:
             page.get_by_role('button', name='Request code').click()
         result = request.value
@@ -90,6 +93,15 @@ def main():
         page.wait_for_timeout(3000)
         assert exchanges and all(x[0] == 'POST' and x[3] == 'application/x-www-form-urlencoded' for x in exchanges)
         assert any(x[1] == 200 and x[2] == 'application/json' for x in exchanges)
+        assert not prohibited
+        assert 200 in resources, 'No successful owned-resource SAS observed.'
+        if args.no_remember:
+            empty = page.evaluate("() => ['idToken','accessToken','resourceTokens'].every(key => [null, '', '{}'].includes(localStorage.getItem(key)))")
+            assert empty, 'Non-remembered session persisted credentials.'
+            steps += ['owned-resource-sas', 'no-remember-cache-empty']
+            print(json.dumps({'steps': steps, 'exchangeMethodsAndStatuses': exchanges, 'resourceStatuses': resources, 'browser': browser.version}))
+            context.close(); browser.close()
+            return
         # The old shared browser cache used the same keys. An absent cached access token
         # with retained verified Identity assertion exercises the shared refresh path.
         # The actual expired-token path is a separate acceptance case if lifetimes permit.
@@ -110,7 +122,7 @@ def main():
         access_expiry, assertion_expiry = expiry('accessToken'), expiry('idToken')
         expiry_gap_seconds = assertion_expiry - access_expiry
         # A real cached older WASM artifact and deployment origin remain separate acceptance cases.
-        assert 200 in resources, 'No successful owned-resource SAS observed.'
+        assert not prohibited
         steps.append('owned-resource-sas')
         print(json.dumps({'steps': steps, 'exchangeMethodsAndStatuses': exchanges, 'resourceStatuses': resources, 'browser': browser.version, 'accessAssertionExpiryGapSeconds': expiry_gap_seconds}))
         context.close()
