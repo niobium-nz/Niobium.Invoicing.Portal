@@ -20,6 +20,13 @@ else if (ViewModel.CanEdit)
 else
 {
     <p>This invoice is outside the 30-minute editing window.</p>
+    <dl>
+        <dt>Payment Instructions</dt><dd>@ViewModel.PaymentInstructions</dd>
+        <dt>Terms and conditions</dt><dd>@ViewModel.Terms</dd>
+        <dt>Invoice Cycle</dt><dd>@ViewModel.InvoiceCycle</dd>
+        <dt>Due Date</dt><dd>@ViewModel.DueBy?.ToString("d", ViewModel.Culture)</dd>
+        <dt>Invoice Period</dt><dd>@ViewModel.InvoicePeriod?.ToString("d", ViewModel.Culture)</dd>
+    </dl>
     <table>
         <thead><tr><th>Subject</th><th>Description</th><th>Unit price</th><th>Quantity</th><th>Line total</th></tr></thead>
         <tbody>

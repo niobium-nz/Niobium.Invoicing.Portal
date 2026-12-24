@@ -106,6 +106,8 @@ def main():
                 if kind in ('legacy','scoped'):
                     page.get_by_text(kind+' fixture line',exact=True).wait_for(timeout=20000)
                     assert page.get_by_text('Subtotal: NZD$24.68',exact=True).is_visible()
+                    assert page.get_by_text('Fixture payment',exact=True).is_visible()
+                    assert page.get_by_text('Fixture terms',exact=True).is_visible()
                     assert page.get_by_text('This invoice is outside the 30-minute editing window.').is_visible()
                     assert not page.get_by_role('button',name='Save Invoice').count()
                 elif kind in ('denied','unknown'):
