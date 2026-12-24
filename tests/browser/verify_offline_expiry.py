@@ -91,12 +91,11 @@ def main():
             print(json.dumps({'state':state,'body':page.locator('body').inner_text()[:500]}),flush=True); raise
         page.wait_for_timeout(1000)
         assert state['exchange']>before and not state['bad']
-        # Old bookmarks must render the same Billee directory, whose visible
-        # name and navigation now use the domain term.
-        page.goto(sys.argv[1]+'/customers',timeout=120000)
-        page.get_by_role('heading',name='Billees').wait_for(timeout=15000)
-        page.get_by_role('link',name='Billees').click()
+        # Canonical directory route and visible navigation use Billee.
+        assert page.get_by_role('link',name='Billees').get_attribute('href').endswith('billees')
+        page.goto(sys.argv[1]+'/billees',timeout=120000)
         page.wait_for_url('**/billees',timeout=15000)
+        page.get_by_role('heading',name='Billees').wait_for(timeout=15000)
         assert not state['bad']
         print(json.dumps({'application':'offline-only','expiryRenewal':True,'exchangeRequests':state['exchange'],'resourceRequests':state['resource'],'tableRequests':state['tables']}))
         context.close(); browser.close()

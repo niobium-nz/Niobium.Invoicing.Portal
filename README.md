@@ -58,6 +58,6 @@ Hosted `Portal checks` builds the Release TEST artifact without deployment or se
 An interactive biller is the signed-in business issuing invoices. A
 billee is its invoice recipient, not an Identity account. The Portal now
 uses **Billees** for its directory, with primary route `/billees`.
-Existing bookmarks to `/customers` remain valid.
+Use `/billees` for the directory; the old route was intentionally removed.
 See the [shared Invoicing terminology and compatibility map](https://github.com/niobium-nz/Niobium.Invoicing/blob/main/docs/biller-billee-terminology.md)
 for the remaining legacy protocol/storage identifiers.
