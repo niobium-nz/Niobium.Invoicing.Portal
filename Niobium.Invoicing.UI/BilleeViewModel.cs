@@ -3,7 +3,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Niobium.Invoicing.UI
 {
-    [Display(Name = "Customer")]
+    [Display(Name = "Billee")]
     public class BilleeViewModel(ILoadingStateService loadingStateService)
         : DomainViewModel<BilleeDomain, Billee>(loadingStateService)
     {

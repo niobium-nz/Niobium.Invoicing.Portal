@@ -35,7 +35,7 @@ var badClient = Config(); badClient["Portal:ClientId"] = "bad client"; Reject(ba
 const string origin = "https://portal.example.invalid/";
 Require(PortalNavigation.ReturnDestination(origin, "https://portal.example.invalid/invoices") == "invoices");
 Require(PortalNavigation.ReturnDestination(origin, "/invoices/42?test=1") == "invoices/42?test=1");
-Require(PortalNavigation.ReturnDestination(origin, "https://other.example.invalid/") == "customers");
-Require(PortalNavigation.ReturnDestination(origin, "//other.example.invalid/") == "customers");
-Require(PortalNavigation.ReturnDestination(origin, "login?returnUrl=customers") == "customers");
+Require(PortalNavigation.ReturnDestination(origin, "https://other.example.invalid/") == "billees");
+Require(PortalNavigation.ReturnDestination(origin, "//other.example.invalid/") == "billees");
+Require(PortalNavigation.ReturnDestination(origin, "login?returnUrl=billees") == "billees");
 Console.WriteLine("Portal deployment configuration: all positive and negative checks passed.");

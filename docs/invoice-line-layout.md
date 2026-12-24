@@ -31,10 +31,10 @@ python tests/browser/verify_test_scoped_items.py http://127.0.0.1:48727 \
   --receipt /private/local/path/fresh-synthetic-fixture.json
 ```
 
-This is not part of unattended CI: it creates one synthetic biller/customer and
+This is not part of unattended CI: it creates one synthetic biller/billee and
 invoice via the normal TEST auth/owned Billee SAS and invoice API, edits using the
 actual browser detail, and verifies the readback. It does not send a notification.
 The private 0600 receipt records identifiers for separately authorized fixture
 reconciliation (never tokens or codes); it is not automatically deleted or
 committed. Execute only when the candidate publisher has succeeded, and never
-point this script at another environment or real customer.
+point this script at another environment or real billee.

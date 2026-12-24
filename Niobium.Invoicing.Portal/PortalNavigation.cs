@@ -4,7 +4,7 @@ public static class PortalNavigation
 {
     public static string ReturnDestination(string baseUri, string? requested)
     {
-        const string fallback = "customers";
+        const string fallback = "billees";
         var origin = new Uri(baseUri);
         if (String.IsNullOrWhiteSpace(requested) || !Uri.TryCreate(origin, requested, out var target)
             || target.Scheme != origin.Scheme || target.Host != origin.Host || target.Port != origin.Port

@@ -64,7 +64,7 @@ def main():
         with page.expect_response(lambda r:endpoint(r,INVOICE,'/biller/registration') and r.request.method=='POST',timeout=90000) as registered:
             page.get_by_role('button',name='Register and sign in').click()
         assert registered.value.status==201
-        page.get_by_role('heading',name='Customers').wait_for(timeout=90000)
+        page.get_by_role('heading',name='Billees').wait_for(timeout=90000)
         customer=str(uuid.uuid4())
         created=datetime.now(timezone.utc)
         created=created.replace(microsecond=(created.microsecond//1000)*1000)

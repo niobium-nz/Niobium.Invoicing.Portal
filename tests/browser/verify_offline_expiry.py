@@ -79,18 +79,25 @@ def main():
         page.get_by_text('Remember this sign-in on this browser').click(); page.get_by_role('button',name='Request code').click()
         page.locator('#code').fill('12345678'); page.get_by_role('button',name='Sign in',exact=True).click()
         page.locator('#business-name').fill('Synthetic offline'); page.get_by_role('button',name='Register and sign in').click()
-        try: page.get_by_role('heading',name='Customers').wait_for(timeout=15000)
+        try: page.get_by_role('heading',name='Billees').wait_for(timeout=15000)
         except Exception:
             print(json.dumps({'state':state,'body':page.locator('body').inner_text()[:500]}),flush=True); raise
         page.wait_for_timeout(1000)
         assert state['registered'] and state['exchange']==2 and state['resource']>0 and state['tables']>0
         page.clock.install(time=datetime.fromtimestamp(NOW+400,tz=timezone.utc))
         before=state['exchange']; page.reload(timeout=120000)
-        try: page.get_by_role('heading',name='Customers').wait_for(timeout=15000)
+        try: page.get_by_role('heading',name='Billees').wait_for(timeout=15000)
         except Exception:
             print(json.dumps({'state':state,'body':page.locator('body').inner_text()[:500]}),flush=True); raise
         page.wait_for_timeout(1000)
         assert state['exchange']>before and not state['bad']
+        # Old bookmarks must render the same Billee directory, whose visible
+        # name and navigation now use the domain term.
+        page.goto(sys.argv[1]+'/customers',timeout=120000)
+        page.get_by_role('heading',name='Billees').wait_for(timeout=15000)
+        page.get_by_role('link',name='Billees').click()
+        page.wait_for_url('**/billees',timeout=15000)
+        assert not state['bad']
         print(json.dumps({'application':'offline-only','expiryRenewal':True,'exchangeRequests':state['exchange'],'resourceRequests':state['resource'],'tableRequests':state['tables']}))
         context.close(); browser.close()
 

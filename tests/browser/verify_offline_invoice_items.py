@@ -99,7 +99,7 @@ def main():
         page.get_by_role('button',name='Request code').click()
         page.locator('#code').fill('12345678')
         page.get_by_role('button',name='Sign in',exact=True).click()
-        page.get_by_role('heading',name='Customers').wait_for(timeout=20000)
+        page.get_by_role('heading',name='Billees').wait_for(timeout=20000)
         for kind in ('legacy','scoped','denied','unknown','fresh'):
             page.goto(sys.argv[1]+'/invoices/'+str(identifiers[kind]),timeout=120000)
             try:

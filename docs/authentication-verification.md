@@ -20,7 +20,7 @@ Deployed Invoicing TEST `/health` reported `ready`, exact commit `cd1c1cf452339a
 | App exchange before enrollment | POST /token, form body, HTTP 400 OAuth JSON requiring registration | same |
 | Biller enrollment | POST /biller/registration 201 | same |
 | Successful application exchange | POST /token, form body, 200 OAuth JSON | same |
-| Protected customer and invoice lists | Billee and Invoice table GET 200, filters matched verified user's own partition; 2 SAS GETs 200 | same |
+| Protected billee and invoice lists | Billee and Invoice table GET 200, filters matched verified user's own partition; 2 SAS GETs 200 | same |
 | Cache renewal | Removed only cached access token and reloaded in same context; actual POST /token 200, Billee table GET 200 and SAS 200 | No nonempty saved Identity/access/SAS entries after protected reads |
 | Returning biller | New browser session, fresh verified email code for same synthetic user; one POST /token 200, no repeated registration, same subject, requested Invoices route, Invoice table GET 200 / SAS 200 | Not required for transient-session cache check |
 
@@ -30,7 +30,7 @@ Observed assertion expiration preceded the renewed access-token expiration by 25
 
 ## Controlled offline browser proof
 
-The actual Release browser fixture intercepted every external request. An old unscoped cache was seeded with three dummy token/SAS entries; the Portal's startup migration cleared them before shared authentication. It then exercised shared email authentication, enrollment, protected resource reads and controlled browser clock advancement past a fixture access-token expiry while its assertion remained valid. Three POST application exchanges (the registration-required 400 is expected), two SAS fixture responses, two fixture table reads, protected Customers view before and after expiry; no external service calls. Same-context remembered cache was preserved. This is explicit local simulated expiry evidence separate from the real TEST browser checks; no previously hosted old artifact existed.
+The actual Release browser fixture intercepted every external request. An old unscoped cache was seeded with three dummy token/SAS entries; the Portal's startup migration cleared them before shared authentication. It then exercised shared email authentication, enrollment, protected resource reads and controlled browser clock advancement past a fixture access-token expiry while its assertion remained valid. Three POST application exchanges (the registration-required 400 is expected), two SAS fixture responses, two fixture table reads, protected Billees view before and after expiry; no external service calls. Same-context remembered cache was preserved. This is explicit local simulated expiry evidence separate from the real TEST browser checks; no previously hosted old artifact existed.
 
 ## Verified compatibility fixes
 
@@ -39,4 +39,4 @@ The actual Release browser fixture intercepted every external request. An old un
 - Legacy unscoped local browser credential keys can refer to former hardcoded PROD settings even on the same local origin. Before shared auth restoration, Portal binds these three keys to the selected public application/resource/client/issuer/audience context and clears them only if the context is absent/changed. Same-context remembered restoration remains the shared client responsibility.
 - The shared Blazor event subscriber and authentication-state provider had separate transient instances; the routed page could remain blank even after successful exchange. The framework's single shared provider/event instance fixed this, preserving the in-memory nonremembered session without a full page reload.
 
-No live customer or invoice transaction, real email, production permission/configuration, public Portal deployment or new hosting occurred. The dedicated permanent TEST Login reader grant was owner-authorized and scope-limited to the existing TEST Login table only. Normal backend migration to the shared token handler remains [Invoicing #109](https://github.com/niobium-nz/Niobium.Invoicing/issues/109). Rerun this exact Portal version against its deployed TEST candidate before backend cutover.
+No live billee or invoice transaction, real email, production permission/configuration, public Portal deployment or new hosting occurred. The dedicated permanent TEST Login reader grant was owner-authorized and scope-limited to the existing TEST Login table only. Normal backend migration to the shared token handler remains [Invoicing #109](https://github.com/niobium-nz/Niobium.Invoicing/issues/109). Rerun this exact Portal version against its deployed TEST candidate before backend cutover.
