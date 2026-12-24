@@ -2,10 +2,37 @@
 @page "/invoices/{InvoiceID}"
 @using Niobium.Invoicing.UI
 
-<PageTitle>Counter</PageTitle>
+<PageTitle>Invoice</PageTitle>
 
-<h1>New Invoice</h1>
-<StackEditView Data="ViewModel" />
+<h1>Invoice</h1>
+@if (ViewModel.ItemsError != null)
+{
+    <p role="alert">@ViewModel.ItemsError</p>
+}
+else if (!ViewModel.ItemsLoaded)
+{
+    <p>Loading invoice lines…</p>
+}
+else if (ViewModel.CanEdit)
+{
+    <StackEditView Data="ViewModel" />
+}
+else
+{
+    <p>This invoice is outside the 30-minute editing window.</p>
+    <table>
+        <thead><tr><th>Subject</th><th>Description</th><th>Unit price</th><th>Quantity</th><th>Line total</th></tr></thead>
+        <tbody>
+        @foreach (var line in ViewModel.InvoiceItems)
+        {
+            <tr><td>@line.Subject</td><td>@line.Description</td><td>@line.UnitPrice</td><td>@line.Quantity</td><td>@line.LineTotal</td></tr>
+        }
+        </tbody>
+    </table>
+    <p>Subtotal: @ViewModel.SubTotal</p>
+    <p>Tax: @ViewModel.TaxTotal</p>
+    <p>Grand total: @ViewModel.GrandTotal</p>
+}
 
 @code {
     [Parameter]

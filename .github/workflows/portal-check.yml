@@ -28,6 +28,7 @@ jobs:
           trap 'kill "$server"' EXIT
           sleep 1
           PLAYWRIGHT_CHANNEL=chromium "$RUNNER_TEMP/browser-test/bin/python" tests/browser/verify_offline_expiry.py http://127.0.0.1:8765
+          PLAYWRIGHT_CHANNEL=chromium "$RUNNER_TEMP/browser-test/bin/python" tests/browser/verify_offline_invoice_items.py http://127.0.0.1:8765
       - uses: actions/upload-artifact@v4
         with:
           name: portal-test-release

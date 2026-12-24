@@ -11,9 +11,15 @@
         public async Task<List<InvoiceItem>> GetInvoiceItemsAsync(CancellationToken cancellationToken = default)
         {
             Invoice? invoice = await GetEntityAsync(cancellationToken);
-            return invoice == null || invoice.ETag == null
-                ? []
-                : await itemRepository.Value.GetAsync(InvoiceItem.BuildPartitionKey(invoice.GetID()), cancellationToken: cancellationToken).ToListAsync(cancellationToken: cancellationToken);
+            if (invoice == null || invoice.ETag == null)
+                return [];
+            return invoice.GetItemLayout() switch
+            {
+                InvoiceItemLayout.Legacy => await itemRepository.Value.GetAsync(
+                    InvoiceItem.BuildPartitionKey(invoice.GetID()), cancellationToken: cancellationToken).ToListAsync(cancellationToken: cancellationToken),
+                InvoiceItemLayout.BillerScoped => await platformService.GetInvoiceItemsAsync(invoice, cancellationToken),
+                _ => throw new InvalidOperationException("Unsupported invoice item layout.")
+            };
         }
 
         public async Task<Billee> GetBilleeAsync(CancellationToken cancellationToken = default)

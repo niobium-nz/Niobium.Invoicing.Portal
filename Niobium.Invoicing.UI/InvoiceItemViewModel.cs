@@ -33,9 +33,9 @@ namespace Niobium.Invoicing.UI
 
         [Display(Name = "Quantity")]
         [EditMode(IsRequired = true, Control = PropertyControl.NumberField)]
-        public ushort Quantity
+        public int Quantity
         {
-            get => (ushort)Entity.Quantity;
+            get => Entity.Quantity;
             set => Entity.Quantity = value;
         }
 

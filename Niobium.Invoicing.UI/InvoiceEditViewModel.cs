@@ -96,10 +96,16 @@ namespace Niobium.Invoicing.UI
         [Display(Name = "Item")]
         public List<InvoiceItemViewModel> InvoiceItems { get; private set; } = [];
 
+        // Match the existing POST /invoices upper-age limit. The server remains authoritative.
+        public bool ItemsLoaded { get; private set; }
+        public bool CanEdit => ItemsLoaded && Entity != null &&
+            DateTimeOffset.UtcNow - Entity.Created <= TimeSpan.FromMinutes(30);
+        public string? ItemsError { get; private set; }
+
         [Display(Name = "Add Item")]
         public async Task NewInvoiceItemAsync()
         {
-            if (IsInitialized)
+            if (IsInitialized && CanEdit)
             {
                 InvoiceItem invoiceItem = await Domain.BuildInvoiceItemAsync();
                 InvoiceItemViewModel invoiceItemViewModel = new(invoiceItem, Entity.Culture);
@@ -110,7 +116,7 @@ namespace Niobium.Invoicing.UI
         [Display(Name = "Save Invoice")]
         public async Task SaveAsync()
         {
-            if (IsInitialized)
+            if (IsInitialized && CanEdit)
             {
                 await Domain.SaveAsync(InvoiceItems.Select(i => i.Entity));
             }
@@ -135,8 +141,27 @@ namespace Niobium.Invoicing.UI
         {
             if (IsInitialized)
             {
-                List<InvoiceItem> invoiceItems = await Domain.GetInvoiceItemsAsync(cancellationToken);
-                InvoiceItems = [.. invoiceItems.Select(item => new InvoiceItemViewModel(item, Entity.Culture))];
+                ItemsLoaded = false;
+                ItemsError = null;
+                InvoiceItems = [];
+                try
+                {
+                    List<InvoiceItem> invoiceItems = await Domain.GetInvoiceItemsAsync(cancellationToken);
+                    InvoiceItems = [.. invoiceItems.Select(item => new InvoiceItemViewModel(item, Entity.Culture))];
+                    ItemsLoaded = true;
+                }
+                catch (HttpRequestException ex)
+                {
+                    ItemsError = $"Invoice lines could not be loaded (HTTP {(int?)ex.StatusCode ?? 0}). Reload before editing.";
+                }
+                catch (System.Text.Json.JsonException)
+                {
+                    ItemsError = "Invoice lines could not be read. Reload before editing.";
+                }
+                catch (Exception ex) when (ex is InvalidCastException or InvalidOperationException or ApplicationException)
+                {
+                    ItemsError = "Invoice lines could not be read. Reload before editing.";
+                }
             }
 
             await base.OnInitializedAsync(cancellationToken);
