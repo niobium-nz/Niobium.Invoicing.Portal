@@ -4,35 +4,35 @@
     "net10.0": {
       "Niobium.Channel": {
         "type": "Direct",
-        "requested": "[5.0.0, )",
-        "resolved": "5.0.0",
-        "contentHash": "2oIFT1EqlzSz8wFZHM4GoE8dg+QpbJAx7GbZktMUgBKn82i5x3f/98AU1Emj++CQN3G7FzlgpOZZ61t3WYamQA==",
+        "requested": "[5.0.139, )",
+        "resolved": "5.0.139",
+        "contentHash": "oGelOp3J6jZ+QLrewzKyiipt+zkAwopH3vyZthiFU+ay9Y1CzG4YyrCrP+KZgsEXvW8anXMBPOmeLAXyQV0ntw==",
         "dependencies": {
           "Microsoft.Extensions.DependencyInjection.Abstractions": "10.0.11",
           "Microsoft.Extensions.Options": "10.0.11",
-          "Niobium.Abstractions": "5.0.0",
-          "Niobium.Helper": "5.0.0"
+          "Niobium.Abstractions": "5.0.139",
+          "Niobium.Helper": "5.0.139"
         }
       },
       "Niobium.Finance": {
         "type": "Direct",
-        "requested": "[5.0.0, )",
-        "resolved": "5.0.0",
-        "contentHash": "1EYx32mPE8mTHQgRLQbVoobaL5C0pQ9xmMQcnmHgBGRCLn8r1tkT7dEqLoMbYVwKiVqBoGcKscWYfmQzFDlHbw==",
+        "requested": "[5.0.139, )",
+        "resolved": "5.0.139",
+        "contentHash": "s1OUKlarR+viwrIdwwkQqnMHv0RSsxaXXjLdB+saXtihkDaXjnY8h/3YK/A1W9zZ63zA2juAHnFB5YWKQ5VwEA==",
         "dependencies": {
-          "Niobium.Abstractions": "5.0.0",
-          "Niobium.Helper": "5.0.0"
+          "Niobium.Abstractions": "5.0.139",
+          "Niobium.Helper": "5.0.139"
         }
       },
       "Niobium.Identity": {
         "type": "Direct",
-        "requested": "[5.0.120, )",
-        "resolved": "5.0.120",
-        "contentHash": "qroYByCwMEeKmAOOnJWuNoBq06y9mPsvsurOV0hGc9xo6bA2labND7b7ryBh8WH5Gos8fL4m/jaJiE4BRMi4ug==",
+        "requested": "[5.0.142, )",
+        "resolved": "5.0.142",
+        "contentHash": "0mG0/7WF2x2vm27MqxloJt7T2mrFVB4barDz57m87TcWg33uqDblueruHddYK7K9/nOulsjOFiGyUQeHhu6k8A==",
         "dependencies": {
           "Microsoft.Bcl.Cryptography": "10.0.16",
           "Microsoft.IdentityModel.JsonWebTokens": "8.22.0",
-          "Niobium.Abstractions": "5.0.0"
+          "Niobium.Abstractions": "5.0.139"
         }
       },
       "Azure.Core": {
@@ -380,55 +380,55 @@
       },
       "Niobium.Abstractions": {
         "type": "Transitive",
-        "resolved": "5.0.0",
-        "contentHash": "alChUZxhMu2LgCSbvVGNRRkMYZcpWZTZeBqFrgd9sHa+lNdIzRsfhvl/kWFVqJn8+n+Nf1GdMjshLwI7oCHNkg==",
+        "resolved": "5.0.139",
+        "contentHash": "61Dcls7oB0BvSwdJJbqXC0IJNKf0jvVwDIanSVP1WJDiVDBOPPEvQENdWNbqsbrA2EsRvSzmsermKZnbwsfsWw==",
         "dependencies": {
           "Microsoft.Extensions.DependencyInjection.Abstractions": "10.0.11"
         }
       },
       "Niobium.Channel.Identity": {
         "type": "Transitive",
-        "resolved": "5.0.120",
-        "contentHash": "hVcFt00L42689sYTuYUnZas8PJlvON4xNEMUKqw8LXUzFWnshPGUuMwTmEiKZJVeBV0C6E1H2B/KTXq1k9k2CA==",
+        "resolved": "5.0.142",
+        "contentHash": "TwfJVE9HothPi91s2vP51sKBW08k4p3j6Z5Yt1X7fhB5ISDJhXKTKN9/nsX2cs+KlCIVjZme9XrQOPpl1j4hkg==",
         "dependencies": {
           "Microsoft.Extensions.DependencyInjection.Abstractions": "10.0.11",
           "Microsoft.Extensions.Http.Resilience": "10.9.0",
           "Microsoft.Net.Http.Headers": "10.0.11",
-          "Niobium.Channel": "5.0.0",
-          "Niobium.Identity": "5.0.120"
+          "Niobium.Channel": "5.0.139",
+          "Niobium.Identity": "5.0.142"
         }
       },
       "Niobium.Channel.Profile": {
         "type": "Transitive",
-        "resolved": "5.0.120",
-        "contentHash": "UjOtis6gDlVPp2l2mXAyPZhK3iRmotb1T+gyVPOtyQd9UJl+PQu90juZC0U/wGHvZ1S3NqbETxKP9juQHFXBjQ==",
+        "resolved": "5.0.142",
+        "contentHash": "HLtG97SrZoNN/wFSC7TgY0cim96VwNPJUigDYE51+6wf1FPHyh3vfw0NEWcG89gPmWc9BizHZeiY03r/E/90sQ==",
         "dependencies": {
           "Microsoft.Extensions.DependencyInjection.Abstractions": "10.0.11",
           "Microsoft.Extensions.Http.Resilience": "10.9.0",
-          "Niobium.Channel": "5.0.0",
-          "Niobium.Identity": "5.0.120",
-          "Niobium.Profile": "5.0.120"
+          "Niobium.Channel": "5.0.139",
+          "Niobium.Identity": "5.0.142",
+          "Niobium.Profile": "5.0.142"
         }
       },
       "Niobium.Database.StorageTable": {
         "type": "Transitive",
-        "resolved": "5.0.120",
-        "contentHash": "V7ylGt3HaxL/jwPW3W2OMYCly0sBpIEnnxWfqK81OCIGs+HsVOXq1a+u3yJous4eeq2uddzFNYPR/nlZcJb2wg==",
+        "resolved": "5.0.142",
+        "contentHash": "xMSkfvpbKic3UQHL7UediyA8+05bEgncM9cKEZ7S1xinFmL/oz7m5rDXwOLMcx7EY1yaUM9d+THh1Aj/aWY2rQ==",
         "dependencies": {
           "Azure.Data.Tables": "12.12.0",
           "Microsoft.Extensions.Azure": "1.14.1",
-          "Niobium.Helper": "5.0.0",
-          "Niobium.Identity": "5.0.120"
+          "Niobium.Helper": "5.0.139",
+          "Niobium.Identity": "5.0.142"
         }
       },
       "Niobium.Helper": {
         "type": "Transitive",
-        "resolved": "5.0.0",
-        "contentHash": "U0x4IotEM7tIVmc5kmV6axPNmdB108yBq3lZhGBTKynJ1FzrENnx6d6PKN8UMaO0OXP0OkLZXS+IOFg+gdB/8g==",
+        "resolved": "5.0.139",
+        "contentHash": "3Hc7eopwHz1o1mtjZqNFuzETAurUlLg5k4gUoFtCkyMk4LHQNmEN+OujTdj0HswqoYiSD5u8K1nWJG9vG/Q7Sw==",
         "dependencies": {
           "Microsoft.Extensions.Configuration.Abstractions": "10.0.11",
           "Microsoft.Extensions.Http": "10.0.11",
-          "Niobium.Abstractions": "5.0.0"
+          "Niobium.Abstractions": "5.0.139"
         }
       },
       "Niobium.Invoicing.Contracts": {
@@ -445,25 +445,25 @@
       },
       "Niobium.Messaging": {
         "type": "Transitive",
-        "resolved": "5.0.0",
-        "contentHash": "TAiHIsfWdzKZ6Fy0DYyD/sEvf/sS/1TKKSplfrZdeImlQ1YRDM/u6LVzPUjDB/w+iGY1Jms2t7riKkRk3vS/Gw==",
+        "resolved": "5.0.139",
+        "contentHash": "CqaPG37K4WlhRO6gLxK2S20aYiZ77UktnMfPzxw/w1scNZwuYZVoUyXFC0ym9jj5a7RT4Zuh2p7lyypaikHMRA==",
         "dependencies": {
           "Microsoft.Extensions.Logging.Abstractions": "10.0.11",
-          "Niobium.Abstractions": "5.0.0",
-          "Niobium.Helper": "5.0.0"
+          "Niobium.Abstractions": "5.0.139",
+          "Niobium.Helper": "5.0.139"
         }
       },
       "Niobium.Profile": {
         "type": "Transitive",
-        "resolved": "5.0.120",
-        "contentHash": "3/+A3Jf1ph0WTRQ46JXPcKZFqNhiCLRIvNPQIt81ATDZ+Aj7ieJ98R5pPHA9tTVpF+dp+Bhe9SDaWcSdtAgrOA==",
+        "resolved": "5.0.142",
+        "contentHash": "ut8309R/MyE9YKbkCgaN4CxB7Ti/wY1LpkSek1wbQ1XC42PXgtFAuQuXT98UsUVchQ3YEXpYa7hZpCCdsfSEXw==",
         "dependencies": {
           "Microsoft.Extensions.Http": "10.0.11",
           "Microsoft.Extensions.Http.Resilience": "10.9.0",
           "Microsoft.Extensions.Logging.Abstractions": "10.0.11",
-          "Niobium.Abstractions": "5.0.0",
-          "Niobium.Helper": "5.0.0",
-          "Niobium.Identity": "5.0.120"
+          "Niobium.Abstractions": "5.0.139",
+          "Niobium.Helper": "5.0.139",
+          "Niobium.Identity": "5.0.142"
         }
       },
       "Polly.Core": {
@@ -520,11 +520,11 @@
         "type": "Project",
         "dependencies": {
           "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.16, )",
-          "Niobium.Channel.Identity": "[5.0.120, )",
-          "Niobium.Channel.Profile": "[5.0.120, )",
-          "Niobium.Database.StorageTable": "[5.0.120, )",
+          "Niobium.Channel.Identity": "[5.0.142, )",
+          "Niobium.Channel.Profile": "[5.0.142, )",
+          "Niobium.Database.StorageTable": "[5.0.142, )",
           "Niobium.Invoicing.Contracts": "[2.0.113, )",
-          "Niobium.Messaging": "[5.0.0, )"
+          "Niobium.Messaging": "[5.0.139, )"
         }
       }
     }
