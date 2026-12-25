@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      refresh_lockfiles:
+        description: Intentionally regenerate public NuGet lockfiles for the selected source's updated package pins
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -11,6 +16,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.405'
@@ -18,7 +25,18 @@ jobs:
         run: dotnet run --project tests/PortalSettingsCheck/PortalSettingsCheck.csproj -c Release
       - name: Configure TEST release
         run: cp Niobium.Invoicing.Portal/config/appsettings.test.example.json Niobium.Invoicing.Portal/wwwroot/appsettings.json
-      - run: dotnet restore Niobium.Invoicing.Portal/Niobium.Invoicing.Portal.csproj --locked-mode
+      - name: Refresh exact selected source lockfiles (explicit dependency update only)
+        if: github.event_name == 'workflow_dispatch' && inputs.refresh_lockfiles == true
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          dotnet restore Niobium.Invoicing.Portal/Niobium.Invoicing.Portal.csproj --use-lock-file --force-evaluate -p:RestoreLockedMode=false --configfile nuget.config
+          unexpected="$(git diff --name-only | grep -vE '^Niobium\.Invoicing\.(Core|Portal|UI)/packages\.lock\.json$' || true)"
+          test -z "$unexpected"
+          printf '### Regenerated package locks for exact source %s\n' "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+      - name: Verify immutable package locks
+        run: dotnet restore Niobium.Invoicing.Portal/Niobium.Invoicing.Portal.csproj --locked-mode --configfile nuget.config
       - run: dotnet publish Niobium.Invoicing.Portal/Niobium.Invoicing.Portal.csproj -c Release --no-restore -o $RUNNER_TEMP/portal-test
       - name: Verify locally served Release browser and controlled expiry
         run: |
@@ -32,6 +50,16 @@ jobs:
           PLAYWRIGHT_CHANNEL=chromium "$RUNNER_TEMP/browser-test/bin/python" tests/browser/verify_offline_expiry.py http://127.0.0.1:8765
           PLAYWRIGHT_CHANNEL=chromium "$RUNNER_TEMP/browser-test/bin/python" tests/browser/verify_offline_exchange_errors.py http://127.0.0.1:8765
           PLAYWRIGHT_CHANNEL=chromium "$RUNNER_TEMP/browser-test/bin/python" tests/browser/verify_offline_invoice_items.py http://127.0.0.1:8765
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && inputs.refresh_lockfiles == true
+        with:
+          name: portal-lockfiles-${{ github.sha }}
+          path: |
+            Niobium.Invoicing.Core/packages.lock.json
+            Niobium.Invoicing.Portal/packages.lock.json
+            Niobium.Invoicing.UI/packages.lock.json
+          if-no-files-found: error
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         with:
           name: portal-test-release
