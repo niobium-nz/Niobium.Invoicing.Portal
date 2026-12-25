@@ -3,7 +3,7 @@
 @using Niobium.Identity
 @using System.Net
 @using System.Net.Http.Headers
-@inject IdentityService Identity
+@inject IIdentityChallengeClient<string,EmailChallengeResponse,VerifiedEmailCredential> EmailChallenges
 @inject IVerifiedIdentityAuthenticator Authenticator
 @inject PortalSettings Settings
 @inject IHttpClientFactory Clients
@@ -68,7 +68,7 @@ else
         busy = true; message = null;
         try
         {
-            var result = await Identity.RequestEmailChallengeAsync(email);
+            var result = await EmailChallenges.BeginAsync(email);
             if (result.StatusCode == HttpStatusCode.Accepted && result.ChallengeId.HasValue)
             {
                 challenge = result.ChallengeId;
@@ -86,7 +86,7 @@ else
         busy = true; message = null;
         try
         {
-            var result = await Identity.RequestVerifiedEmailTokenAsync(email, challenge.Value, code);
+            var result = await EmailChallenges.RedeemAsync(new VerifiedEmailCredential(email, challenge.Value, code));
             code = "";
             if (result.StatusCode != HttpStatusCode.OK || string.IsNullOrWhiteSpace(result.Token))
             { message = "Verification failed. Check the code or request a new one."; return; }
@@ -116,8 +116,8 @@ else
             assertion = null; registrationRequired = false;
             Navigation.NavigateTo(PortalNavigation.ReturnDestination(Navigation.BaseUri, ReturnUrl));
         }
-        else if (result.OAuthError == "registration_required") { registrationRequired = true; message = null; }
-        else if (result.OAuthError is "invalid_grant" or "invalid_client" or "invalid_target")
+        else if (result.Error == TokenExchangeErrorCodes.RegistrationRequired) { registrationRequired = true; message = null; }
+        else if (result.StatusCode == HttpStatusCode.Unauthorized || (result.Error is TokenExchangeErrorCodes.InvalidClient or TokenExchangeErrorCodes.InvalidTarget))
         { assertion = null; registrationRequired = false; message = "Sign-in could not be accepted. Start again."; }
         else message = "Sign-in is temporarily unavailable. Retry without requesting another code.";
     }
