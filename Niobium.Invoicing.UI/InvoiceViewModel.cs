@@ -18,9 +18,9 @@ public sealed class InvoiceViewModel(InvoiceApplicationCard card, PortalAccount 
     [Display(Name = "Issue Date")]
     public string Created => card.Summary.IssuedAt.ToDisplayLocalShortDate(TimeZoneInfo.FindSystemTimeZoneById(card.TimeZone));
     [Display(Name = "Tax")]
-    public string TaxTotal => card.TaxCurrency.ToDisplayLocal(card.Summary.TaxCents);
+    public string TaxTotal => Currency.Parse(card.TaxCurrency).ToDisplayLocal(card.Summary.TaxCents);
     [Display(Name = "Grand Total")]
-    public string GrandTotal => card.Summary.Currency.ToDisplayLocal(card.Summary.GrandTotalCents);
+    public string GrandTotal => Currency.Parse(card.Summary.Currency).ToDisplayLocal(card.Summary.GrandTotalCents);
     public CultureInfo Culture => Currency.GetCulture(card.Culture);
 
     [Display(Name = "View Invoice")]

@@ -11,7 +11,7 @@ public sealed class InvoiceListViewModel(IAuthenticator authenticator, IInvoicin
         PortalAccount current, string? cursor, CancellationToken cancellationToken)
     {
         InvoiceApplicationPage page = await service.ListInvoicesAsync(cursor, cancellationToken);
-        return ([.. page.Invoices.Select(card => new InvoiceViewModel(card, current, authenticator, navigator, ReportError))], page.Continuation);
+        return ([.. page.Invoices.Select(card => new InvoiceViewModel(card, current, Authenticator, navigator, ReportError))], page.Continuation);
     }
 
     protected override string KeyOf(InvoiceViewModel card) => card.Key;

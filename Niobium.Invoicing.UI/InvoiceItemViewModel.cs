@@ -41,7 +41,7 @@ namespace Niobium.Invoicing.UI
 
         [Display(Name = "Line Total")]
         [EditMode(Control = PropertyControl.Label)]
-        public string LineTotal => readOnly ? Entity.LineTotalCurrency.ToDisplayLocal(Entity.LineTotalCents) : Entity.ToDisplayLineTotal();
+        public string LineTotal => readOnly ? Currency.Parse(Entity.LineTotalCurrency).ToDisplayLocal(Entity.LineTotalCents) : Entity.ToDisplayLineTotal();
 
         public override bool IsBusy => false;
 

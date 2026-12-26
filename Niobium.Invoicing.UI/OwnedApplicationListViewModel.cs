@@ -8,6 +8,7 @@ namespace Niobium.Invoicing.UI;
 public abstract class OwnedApplicationListViewModel<TCard>(IAuthenticator authenticator) : BaseViewModel, IListViewModel
     where TCard : class, IViewModel
 {
+    protected IAuthenticator Authenticator { get; } = authenticator;
     private readonly List<TCard> cards = [];
     private readonly HashSet<string> keys = new(StringComparer.Ordinal);
     private PortalAccount? account;
@@ -46,7 +47,7 @@ public abstract class OwnedApplicationListViewModel<TCard>(IAuthenticator authen
         OnRefreshRequested();
         try
         {
-            PortalAccount current = await PortalAccount.ReadAsync(authenticator, cancellationToken);
+            PortalAccount current = await PortalAccount.ReadAsync(Authenticator, cancellationToken);
             if (!reset && current != account)
             {
                 Clear();
@@ -54,7 +55,7 @@ public abstract class OwnedApplicationListViewModel<TCard>(IAuthenticator authen
             }
             string? cursor = continuation;
             var result = await GetPageAsync(current, cursor, cancellationToken);
-            if (await PortalAccount.ReadAsync(authenticator, cancellationToken) != current)
+            if (await PortalAccount.ReadAsync(Authenticator, cancellationToken) != current)
             {
                 Clear();
                 throw new ApplicationException(InternalError.AuthenticationRequired);

@@ -87,17 +87,17 @@ namespace Niobium.Invoicing.UI
         [Display(Name = "Sub Total")]
         [EditMode(Control = PropertyControl.Label)]
         public string SubTotal => Entity == null ? "0.00" : CanEdit
-            ? Entity.ToDisplaySubTotal(InvoiceItems.Select(i => i.Entity)) : Entity.SubtotalCurrency.ToDisplayLocal(Entity.SubtotalCents);
+            ? Entity.ToDisplaySubTotal(InvoiceItems.Select(i => i.Entity)) : Currency.Parse(Entity.SubtotalCurrency).ToDisplayLocal(Entity.SubtotalCents);
 
         [Display(Name = "Tax")]
         [EditMode(Control = PropertyControl.Label)]
         public string TaxTotal => Entity == null ? "0.00" : CanEdit
-            ? Entity.ToDisplayTaxTotal(InvoiceItems.Select(i => i.Entity)) : Entity.TaxCurrency.ToDisplayLocal(Entity.TaxCents);
+            ? Entity.ToDisplayTaxTotal(InvoiceItems.Select(i => i.Entity)) : Currency.Parse(Entity.TaxCurrency).ToDisplayLocal(Entity.TaxCents);
 
         [Display(Name = "Grand Total")]
         [EditMode(Control = PropertyControl.Label)]
         public string GrandTotal => Entity == null ? "0.00" : CanEdit
-            ? Entity.ToDisplayGrandTotal(InvoiceItems.Select(i => i.Entity)) : Entity.GrandTotalCurrency.ToDisplayLocal(Entity.GrandTotalCents);
+            ? Entity.ToDisplayGrandTotal(InvoiceItems.Select(i => i.Entity)) : Currency.Parse(Entity.GrandTotalCurrency).ToDisplayLocal(Entity.GrandTotalCents);
 
         [Display(Name = "Item")]
         public List<InvoiceItemViewModel> InvoiceItems { get; private set; } = [];
