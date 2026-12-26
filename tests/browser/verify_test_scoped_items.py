@@ -3,11 +3,82 @@
 import argparse, json, os, sys, uuid
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
-from urllib.parse import urlsplit, parse_qs
+from urllib.parse import urlsplit, unquote
 from verify_test_portal import APP, IDENTITY, INVOICE, TEST_TABLE, read_row, read_code, endpoint, owned_application_query
 from playwright.sync_api import sync_playwright
 
 API='https://'+INVOICE
+
+SEED_FIXTURE_SCRIPT = '''async x=>{
+              const token=localStorage.getItem('accessToken');
+              if(!token) throw new Error('Missing synthetic app token');
+              let part=token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'); const claims=JSON.parse(atob(part.padEnd(Math.ceil(part.length/4)*4,'=')));
+              const sid=claims['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/sid'] ?? claims.sid;
+              const group=claims['http://schemas.microsoft.com/ws/2008/06/identity/claims/groupsid'] ?? claims.groupsid;
+              if(!sid||!group||sid.toLowerCase()!==x.owner || group.toLowerCase()!==x.app) throw new Error('Unexpected synthetic owner/group');
+              const hdr={Authorization:'Bearer '+token,'Content-Type':'application/json'};
+              const post=(path,body)=>fetch(x.api+path,{method:'POST',headers:hdr,cache:'no-store',redirect:'error',body:JSON.stringify(body)});
+              const noStore=r=>(r.headers.get('cache-control')||'').split(',').some(v=>v.trim().toLowerCase()==='no-store');
+              const details={name:'Synthetic Portal billee',culture:'en-NZ',currency:'NZD',timeZone:'Pacific/Auckland',country:'NZ'};
+              // One create-only attempt. The private receipt already records exact
+              // intended IDs; any uncertain outcome stops with no issue or replay.
+              const created=await post('/billees/create',{billeeId:x.billee,details});
+              if(created.status!==200) return {create:created.status};
+              if(!noStore(created)) throw new Error('Unexpected fixture create cache contract');
+              const receipt=await created.json();
+              if(receipt.billeeId!==x.billee || typeof receipt.version!=='string' || !receipt.version.trim()
+                 || receipt.version.trim()!==receipt.version || receipt.version==='*' || receipt.disabledAt!=null)
+                  throw new Error('Unexpected fixture create receipt');
+              const found=await post('/billees/get',{billeeId:x.billee});
+              if(found.status!==200) return {create:created.status,lookup:found.status};
+              if(!noStore(found)) throw new Error('Unexpected fixture lookup cache contract');
+              const record=await found.json();
+              if(record.billeeId!==x.billee || record.version!==receipt.version || record.disabledAt!=null
+                 || !record.details || !Object.entries(details).every(([key,value])=>record.details[key]===value))
+                  throw new Error('Unexpected exact owned fixture readback');
+              const payload={tenant:x.app,billerID:x.owner,billeeID:x.billee,invoiceID:x.invoice,terms:'Synthetic test terms',paymentInstructions:'No payment requested',
+                 invoiceItems:[{invoice:x.created,id:2,subject:x.marker+' second',description:'Synthetic second line',unitPriceCurrency:'NZD',unitPriceCents:1234,quantity:2,lineTotalCurrency:'NZD',lineTotalCents:2468},
+                               {invoice:x.created,id:1,subject:x.marker+' first',description:'Synthetic first line',unitPriceCurrency:'NZD',unitPriceCents:1000,quantity:1,lineTotalCurrency:'NZD',lineTotalCents:1000}],
+                 notifyBillee:false};
+              const issued=await post('/invoices',payload);
+              return {create:created.status,lookup:found.status,issued:issued.status}
+            }'''
+
+
+def seed_route_action(url,method,origin,owner,seed_active,seed_requests):
+    u=urlsplit(url)
+    secure=u.scheme=='https' and u.port in (None,443)
+    path=unquote(u.path).rstrip('/').casefold()
+    legacy=u.hostname==TEST_TABLE or u.hostname==INVOICE and path=='/rsas'
+    if legacy:
+        return 'legacy-storage'
+    if u.username or u.password:
+        return 'unexpected-host'
+    if not ((u.scheme,u.hostname,u.port)==(origin.scheme,origin.hostname,origin.port) or
+            secure and u.hostname in (IDENTITY,INVOICE)):
+        return 'unexpected-host'
+    # Allow exactly one normal create-only request in the private synthetic
+    # seed. Never permit unexpected Billee mutators anywhere in this helper.
+    if secure and u.hostname==INVOICE and path in ('/billees/create','/billees/update','/billees/disable'):
+        if not seed_active or owner is None or u.path!='/billees/create' or u.query or u.fragment:
+            return 'unexpected-billee-command'
+        if method=='OPTIONS':
+            return 'allow'
+        if method=='POST' and seed_requests['create']==0:
+            seed_requests['create']+=1
+            return 'allow'
+        return 'unexpected-billee-command'
+    if seed_active and secure and u.hostname==INVOICE and path=='/billees/get':
+        if owner is None or u.path!='/billees/get' or u.query or u.fragment:
+            return 'unexpected-seed-lookup'
+        if method=='OPTIONS':
+            return 'allow'
+        if method=='POST' and seed_requests['create']==1 and seed_requests['lookup']==0:
+            seed_requests['lookup']+=1
+            return 'allow'
+        return 'unexpected-seed-lookup'
+    return 'allow'
+
 
 def save_receipt(receipt,data):
     fd=os.open(receipt,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
@@ -35,28 +106,13 @@ def main():
         bad=[]
         owner=None
         seed_active=False
-        seed_requests={'grant':0,'table':0}
+        seed_requests={'create':0,'lookup':0}
         def guard(route):
-            u=urlsplit(route.request.url)
-            method=route.request.method
-            secure=u.scheme=='https' and u.port in (None,443)
-            legacy=u.hostname==TEST_TABLE or u.hostname==INVOICE and u.path=='/rsas'
-            # The existing, separately scoped synthetic fixture seed remains a
-            # single explicit write. No runtime browser query may use Table/SAS.
-            if seed_active and secure and owner is not None and legacy:
-                grant=u.hostname==INVOICE and u.path=='/rsas' and parse_qs(u.query)=={
-                    'type':['1'],'resource':['Billee'],'partition':[owner]}
-                table=u.hostname==TEST_TABLE and u.path=='/Billee'
-                if method=='OPTIONS' and (grant or table):
-                    route.continue_(); return
-                if grant and method=='GET' and seed_requests['grant']==0:
-                    seed_requests['grant']+=1; route.continue_(); return
-                if table and method=='POST' and seed_requests['table']==0:
-                    seed_requests['table']+=1; route.continue_(); return
-            if not legacy and ((u.scheme,u.hostname,u.port)==(origin.scheme,origin.hostname,origin.port) or
-                secure and u.hostname in (IDENTITY,INVOICE)):
+            decision=seed_route_action(route.request.url,route.request.method,origin,owner,
+                                       seed_active,seed_requests)
+            if decision=='allow':
                 route.continue_(); return
-            bad.append('legacy-storage' if legacy else 'unexpected-host'); route.abort()
+            bad.append(decision); route.abort()
         context.route('**/*',guard)
         page=context.new_page()
         page.goto(origin_url+'/login',timeout=120000)
@@ -92,33 +148,11 @@ def main():
         print('Synthetic account registered; creating exact owned fixture.',flush=True)
         seed_active=True
         try:
-            result=page.evaluate('''async x=>{
-              const token=localStorage.getItem('accessToken');
-              if(!token) throw new Error('Missing synthetic app token');
-              let part=token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'); const claims=JSON.parse(atob(part.padEnd(Math.ceil(part.length/4)*4,'=')));
-              const sid=claims['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/sid'] ?? claims.sid;
-              const group=claims['http://schemas.microsoft.com/ws/2008/06/identity/claims/groupsid'] ?? claims.groupsid;
-              if(!sid||!group||sid.toLowerCase()!==x.owner || group.toLowerCase()!==x.app) throw new Error('Unexpected synthetic owner/group');
-              const hdr={Authorization:'Bearer '+token};
-              const res=await fetch(x.api+'/rsas?type=1&resource=Billee&partition='+x.owner,{headers:hdr,cache:'no-store',redirect:'error'});
-              if(!res.ok) return {grant:res.status};
-              const grant=await res.json(), ctl=grant.control;
-              if(ctl.resource!=='Billee'||ctl.startPartitionKey!==x.owner||ctl.endPartitionKey!==x.owner||(ctl.permission&2)!==2) throw new Error('Unexpected fixture grant scope');
-              const billee=await fetch('https://'+x.table+'/Billee?'+grant.signature,{
-                method:'POST',redirect:'error',headers:{'Content-Type':'application/json','Accept':'application/json;odata=nometadata','x-ms-version':'2019-02-02','Prefer':'return-no-content'},
-                body:JSON.stringify({PartitionKey:x.owner,RowKey:x.billee,Name:'Synthetic Portal billee',Culture:'en-NZ',Currency:'NZD',TimeZone:'Pacific/Auckland',Country:'NZ'})});
-              if(billee.status!==204 && billee.status!==201) return {grant:res.status,billee:billee.status};
-              const payload={tenant:x.app,billerID:x.owner,billeeID:x.billee,invoiceID:x.invoice,terms:'Synthetic test terms',paymentInstructions:'No payment requested',
-                 invoiceItems:[{invoice:x.created,id:2,subject:x.marker+' second',description:'Synthetic second line',unitPriceCurrency:'NZD',unitPriceCents:1234,quantity:2,lineTotalCurrency:'NZD',lineTotalCents:2468},
-                               {invoice:x.created,id:1,subject:x.marker+' first',description:'Synthetic first line',unitPriceCurrency:'NZD',unitPriceCents:1000,quantity:1,lineTotalCurrency:'NZD',lineTotalCents:1000}],
-                 notifyBillee:false};
-              const issued=await fetch(x.api+'/invoices',{method:'POST',headers:{...hdr,'Content-Type':'application/json'},cache:'no-store',redirect:'error',body:JSON.stringify(payload)});
-              return {grant:res.status,billee:billee.status,issued:issued.status}
-            }''',{'api':API,'table':TEST_TABLE,'app':APP,'owner':owner,'billee':billee,'invoice':invoice,'created':created.isoformat(),'marker':marker})
+            result=page.evaluate(SEED_FIXTURE_SCRIPT,{'api':API,'app':APP,'owner':owner,'billee':billee,'invoice':invoice,'created':created.isoformat(),'marker':marker})
         finally:
             seed_active=False
         print(json.dumps({'fixture':result}),flush=True)
-        assert result.get('issued')==200 and seed_requests=={'grant':1,'table':1} and not bad
+        assert result=={'create':200,'lookup':200,'issued':200} and seed_requests=={'create':1,'lookup':1} and not bad
         detail=API+'/invoices/get'
         responses=[]; saves=[]
         def response_seen(r):
