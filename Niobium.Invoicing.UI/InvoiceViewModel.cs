@@ -7,8 +7,8 @@ using System.Globalization;
 
 namespace Niobium.Invoicing.UI;
 
-public sealed class InvoiceViewModel(InvoiceApplicationCard card, PortalAccount account,
-    IAuthenticator authenticator, INavigator navigator, Action<string> reportError) : BaseViewModel
+public sealed class InvoiceViewModel(InvoiceApplicationCard card, PortalAccount account, long revision,
+    IAuthenticator authenticator, PortalInvoiceSession session, INavigator navigator, Action<string> reportError) : BaseViewModel
 {
     public override bool IsBusy => false;
     public string Key => card.Summary.InvoiceId.ToString(CultureInfo.InvariantCulture);
@@ -28,7 +28,7 @@ public sealed class InvoiceViewModel(InvoiceApplicationCard card, PortalAccount 
     {
         try
         {
-            if (await PortalAccount.ReadAsync(authenticator) != account)
+            if (await PortalAccount.ReadAsync(authenticator) != account || !session.IsCurrent(account, revision))
                 throw new ApplicationException(InternalError.AuthenticationRequired);
             await navigator.NavigateToAsync("/invoices/" + Key);
         }

@@ -5,13 +5,13 @@ using Niobium.Invoicing.Browsing;
 namespace Niobium.Invoicing.UI;
 
 public sealed class InvoiceListViewModel(IAuthenticator authenticator, IInvoicingPlatformService service,
-    INavigator navigator) : OwnedApplicationListViewModel<InvoiceViewModel>(authenticator)
+    PortalInvoiceSession session, INavigator navigator) : OwnedApplicationListViewModel<InvoiceViewModel>(authenticator, session)
 {
     protected override async Task<(IReadOnlyList<InvoiceViewModel> Cards, string? Continuation)> GetPageAsync(
-        PortalAccount current, string? cursor, CancellationToken cancellationToken)
+        PortalAccount current, long revision, string? cursor, CancellationToken cancellationToken)
     {
         InvoiceApplicationPage page = await service.ListInvoicesAsync(cursor, cancellationToken);
-        return ([.. page.Invoices.Select(card => new InvoiceViewModel(card, current, Authenticator, navigator, ReportError))], page.Continuation);
+        return ([.. page.Invoices.Select(card => new InvoiceViewModel(card, current, revision, Authenticator, Session, navigator, ReportError))], page.Continuation);
     }
 
     protected override string KeyOf(InvoiceViewModel card) => card.Key;

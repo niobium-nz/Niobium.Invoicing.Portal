@@ -21,12 +21,13 @@ CLAIMS = {'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/sid': SID,
           'http://schemas.microsoft.com/ws/2008/06/identity/claims/role': 'User'}
 
 
-def jwt(audience, issuer, expiry, access=False):
+def jwt(audience, issuer, expiry, access=False, subject=SID):
     def enc(value): return base64.urlsafe_b64encode(json.dumps(value, separators=(',', ':')).encode()).decode().rstrip('=')
     payload = dict(CLAIMS, aud=audience, iss=issuer, exp=expiry, iat=NOW-10, nbf=NOW-10)
+    payload['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/sid'] = subject
     if access:
-        payload['NB-1://fixture.invalid/Billee/'+SID] = 'QUERY' # legacy grant deliberately ignored
-        payload['NB-1://fixture.invalid/Invoice/'+SID] = 'QUERY'
+        payload['NB-1://fixture.invalid/Billee/'+subject] = 'QUERY' # legacy grant deliberately ignored
+        payload['NB-1://fixture.invalid/Invoice/'+subject] = 'QUERY'
     # Deliberately non-cryptographic synthetic token; only the isolated fixture sees it.
     return enc({'alg':'HS256','typ':'JWT'}) + '.' + enc(payload) + '.fixture'
 

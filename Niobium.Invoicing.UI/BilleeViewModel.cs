@@ -5,7 +5,7 @@ using System.ComponentModel.DataAnnotations;
 namespace Niobium.Invoicing.UI;
 
 [Display(Name = "Billee")]
-public sealed class BilleeViewModel(BilleeApplicationCard card, PortalAccount account,
+public sealed class BilleeViewModel(BilleeApplicationCard card, PortalAccount account, long revision,
     PortalInvoiceSession session, INavigator navigator, Action<string> reportError) : BaseViewModel
 {
     private bool busy;
@@ -31,7 +31,9 @@ public sealed class BilleeViewModel(BilleeApplicationCard card, PortalAccount ac
         busy = true;
         try
         {
-            Invoice invoice = await session.BuildAsync(account, card.BilleeId);
+            Invoice invoice = await session.BuildAsync(account, revision, card.BilleeId);
+            if (!session.IsCurrent(account, revision))
+                throw new ApplicationException(InternalError.AuthenticationRequired);
             await navigator.NavigateToAsync(FormattableString.Invariant($"/invoices/{invoice.GetID()}"));
         }
         catch (Exception error) when (error is HttpRequestException or System.Text.Json.JsonException or

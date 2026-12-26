@@ -11,6 +11,7 @@ namespace Niobium.Invoicing.UI
         PortalInvoiceSession session, INavigator navigator) : BaseViewModel
     {
         private PortalAccount? account;
+        private long accountRevision;
         private bool busy;
         private bool editableState;
         public override bool IsBusy => busy;
@@ -105,7 +106,8 @@ namespace Niobium.Invoicing.UI
         // Verified application lines and the existing POST /invoices age
         // boundary. The server owns stored lifecycle, group and mutation rules.
         public bool ItemsLoaded { get; private set; }
-        public bool CanEdit => IsInitialized && ItemsLoaded && editableState && Entity != null &&
+        public bool CurrentAccount => account is not null && session.IsCurrent(account, accountRevision);
+        public bool CanEdit => IsInitialized && CurrentAccount && ItemsLoaded && editableState && Entity != null &&
             DateTimeOffset.UtcNow - Entity.Created <= TimeSpan.FromMinutes(30);
         public bool WithinEditingWindow => Entity != null && DateTimeOffset.UtcNow - Entity.Created <= TimeSpan.FromMinutes(30);
         public string? ItemsError { get; private set; }
@@ -127,16 +129,21 @@ namespace Niobium.Invoicing.UI
         {
             if (busy || !CanEdit || Entity == null || account == null)
                 return;
+            PortalAccount current = account;
+            long revision = accountRevision;
+            Invoice invoice = Entity;
             busy = true;
             OnRefreshRequested();
             try
             {
-                if (await PortalAccount.ReadAsync(authenticator) != account)
+                if (await PortalAccount.ReadAsync(authenticator) != current || !session.IsCurrent(current, revision))
                     throw new ApplicationException(InternalError.AuthenticationRequired);
-                Invoice invoice = Entity;
                 await service.IssueInvoiceAsync(invoice, InvoiceItems.Select(i => i.Entity));
-                session.Complete(account, invoice.GetID());
-                await navigator.NavigateToAsync("/invoices");
+                // A successful in-flight server operation remains authoritative;
+                // do not navigate or clear a different browser session afterward.
+                session.Complete(current, revision, invoice.GetID());
+                if (session.IsCurrent(current, revision))
+                    await navigator.NavigateToAsync("/invoices");
             }
             catch (Exception error) when (error is HttpRequestException or System.Text.Json.JsonException or
                 InvalidOperationException or ApplicationException)
@@ -159,11 +166,13 @@ namespace Niobium.Invoicing.UI
             Entity = null;
             InvoiceItems = [];
             account = null;
+            accountRevision = 0;
             OnRefreshRequested();
             try
             {
                 PortalAccount current = await PortalAccount.ReadAsync(authenticator, cancellationToken);
-                Invoice? draft = session.TakeForEditor(current, invoiceID);
+                long revision = session.Capture(current);
+                Invoice? draft = session.TakeForEditor(current, revision, invoiceID);
                 if (draft != null)
                 {
                     Entity = draft;
@@ -179,9 +188,10 @@ namespace Niobium.Invoicing.UI
                     bool readOnly = !editableState || !WithinEditingWindow;
                     InvoiceItems = [.. items.Select(item => new InvoiceItemViewModel(item, Entity.Culture, readOnly))];
                 }
-                if (await PortalAccount.ReadAsync(authenticator, cancellationToken) != current)
+                if (await PortalAccount.ReadAsync(authenticator, cancellationToken) != current || !session.IsCurrent(current, revision))
                     throw new ApplicationException(InternalError.AuthenticationRequired);
                 account = current;
+                accountRevision = revision;
                 ItemsLoaded = true;
             }
             catch (Exception error) when (error is HttpRequestException or System.Text.Json.JsonException or

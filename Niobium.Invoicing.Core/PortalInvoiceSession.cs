@@ -13,12 +13,21 @@ public sealed record PortalAccount(Guid Biller, Guid Group)
     {
         if (!await authenticator.GetAuthenticateStatus(cancellationToken) || authenticator.AccessToken?.Claims == null)
             throw new ApplicationException(InternalError.AuthenticationRequired);
-        var claims = authenticator.AccessToken.Claims.ToArray();
+        return FromClaims(authenticator.AccessToken.Claims)
+            ?? throw new ApplicationException(InternalError.AuthenticationRequired);
+    }
+
+    public static PortalAccount? FromPrincipal(ClaimsPrincipal principal)
+        => principal.Identity?.IsAuthenticated == true ? FromClaims(principal.Claims) : null;
+
+    private static PortalAccount? FromClaims(IEnumerable<Claim> source)
+    {
+        Claim[] claims = source.ToArray();
         Claim[] subjects = claims.Where(c => c.Type == ClaimTypes.Sid).Take(2).ToArray();
         Claim[] groups = claims.Where(c => c.Type == ClaimTypes.GroupSid).Take(2).ToArray();
         if (subjects.Length != 1 || groups.Length != 1 || !Guid.TryParse(subjects[0].Value, out Guid biller) || biller == Guid.Empty
             || !Guid.TryParse(groups[0].Value, out Guid group) || group == Guid.Empty)
-            throw new ApplicationException(InternalError.AuthenticationRequired);
+            return null;
         return new(biller, group);
     }
 }
@@ -27,21 +36,44 @@ public sealed record PortalAccount(Guid Biller, Guid Group)
 public sealed class PortalInvoiceSession(IAuthenticator authenticator, IInvoicingPlatformService platform,
     IProfileService<Biller> profiles)
 {
+    private PortalAccount? observedAccount;
+    private bool observed;
     private PortalAccount? account;
     private Invoice? draft;
 
-    public async Task<Invoice> BuildAsync(PortalAccount expected, Guid billeeId, CancellationToken cancellationToken = default)
+    public long AccountRevision { get; private set; }
+
+    /// <summary>Called from the shared authentication-state notification, not request data.</summary>
+    public bool ObserveAccount(PortalAccount? current)
+    {
+        if (observed && observedAccount == current)
+            return false; // Ordinary renewal for the same owner keeps the local draft.
+        observed = true;
+        observedAccount = current;
+        AccountRevision++;
+        Clear();
+        return true;
+    }
+
+    public long Capture(PortalAccount current)
+        => observed && observedAccount == current ? AccountRevision
+            : throw new ApplicationException(InternalError.AuthenticationRequired);
+
+    public bool IsCurrent(PortalAccount current, long revision)
+        => observed && observedAccount == current && AccountRevision == revision;
+
+    public async Task<Invoice> BuildAsync(PortalAccount expected, long revision, Guid billeeId, CancellationToken cancellationToken = default)
     {
         PortalAccount current = await PortalAccount.ReadAsync(authenticator, cancellationToken);
-        if (current != expected)
+        if (current != expected || !IsCurrent(current, revision))
             throw new ApplicationException(InternalError.AuthenticationRequired);
         BilleeRecord selected = await platform.GetBilleeAsync(billeeId, cancellationToken);
         if (selected.BilleeId != billeeId || selected.DisabledAt.HasValue)
             throw new ApplicationException(InternalError.NotFound, "Billee is unavailable.");
-        Biller profile = await profiles.RetrieveAsync(current.Group, current.Biller, cancellationToken: cancellationToken)
+        Biller profile = await profiles.RetrieveAsync(current.Group, current.Biller, forceRefresh: true, cancellationToken: cancellationToken)
             ?? throw new ApplicationException(InternalError.NotFound, "Profile not found.");
         if (profile.GetUser() != current.Biller || profile.GetTenant() != current.Group
-            || await PortalAccount.ReadAsync(authenticator, cancellationToken) != current)
+            || await PortalAccount.ReadAsync(authenticator, cancellationToken) != current || !IsCurrent(current, revision))
             throw new ApplicationException(InternalError.Forbidden);
         BilleeDetails details = selected.Details;
         Billee billee = new()
@@ -57,19 +89,16 @@ public sealed class PortalInvoiceSession(IAuthenticator authenticator, IInvoicin
         return draft;
     }
 
-    public Invoice? TakeForEditor(PortalAccount current, long invoiceId)
+    public Invoice? TakeForEditor(PortalAccount current, long revision, long invoiceId)
     {
-        if (account != current)
-        {
-            Clear();
-            return null;
-        }
-        return draft?.GetID() == invoiceId ? draft : null;
+        if (!IsCurrent(current, revision))
+            throw new ApplicationException(InternalError.AuthenticationRequired);
+        return account == current && draft?.GetID() == invoiceId ? draft : null;
     }
 
-    public void Complete(PortalAccount current, long invoiceId)
+    public void Complete(PortalAccount current, long revision, long invoiceId)
     {
-        if (account == current && draft?.GetID() == invoiceId)
+        if (IsCurrent(current, revision) && account == current && draft?.GetID() == invoiceId)
             Clear();
     }
 

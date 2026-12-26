@@ -10,7 +10,7 @@
 {
     <p role="alert">@ViewModel.ItemsError</p>
 }
-else if (!ViewModel.ItemsLoaded)
+else if (!ViewModel.ItemsLoaded || !ViewModel.CurrentAccount)
 {
     <p>Loading invoice lines…</p>
 }
