@@ -19,8 +19,17 @@
 
 @code {
     protected override void OnInitialized() => ViewModel.RefreshRequested += Changed;
-    private void Changed(object? sender, EventArgs e) => _ = InvokeAsync(StateHasChanged);
+    private bool disposed;
+    private void Changed(object? sender, EventArgs e)
+    {
+        if (!disposed) _ = InvokeAsync(StateHasChanged);
+    }
     private Task ReloadAsync() => ViewModel.RefreshAsync();
     private Task NextAsync() => ViewModel.LoadMoreAsync();
-    public void Dispose() => ViewModel.RefreshRequested -= Changed;
+    public void Dispose()
+    {
+        disposed = true;
+        ViewModel.RefreshRequested -= Changed;
+        ViewModel.Deactivate();
+    }
 }

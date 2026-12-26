@@ -10,13 +10,18 @@ requests. It uses the same existing application bearer and server-owned
 Billee lookup, while preserving the ordinary server invoice issue path.
 The server derives the biller and management group; the Portal never selects a
 storage partition. Current package pins are the published Invoicing Contracts
-2.0.136 and framework .160/.164 families, with exact regenerated public NuGet
+2.0.136 and framework .160/.164 families, with signed shared Channel.Identity,
+Channel.Identity.Blazor and Channel.Blazor.Fluent .174 (Channel.Blazor .174
+transitively), with exact regenerated public NuGet
 locks. Earlier package graphs and direct Table/SAS receipts below are historical,
 not acceptance requirements for the current runtime.
 
 The local invoice editor keeps the never-submitted invoice metadata and lines as
 one same-owner draft across an ordinary component remount. An explicit new
-Billee selection replaces that never-submitted draft. Same-account route
+Billee selection replaces that never-submitted draft only while its card,
+list page, account and original route are still current. Leaving the directory
+invalidates the selection during pending Billee or Profile reads before any
+local draft replacement or navigation. Same-account route
 changes retire older editor callbacks; a prior in-flight successful server
 operation cannot navigate or overwrite the newer editor. Before dispatching a
 new draft the session marks its submission as unresolved. An unconfirmed
@@ -30,14 +35,17 @@ Normal **Portal checks** on a reviewed PR use immutable locked restore and serve
 the actual Release artifact locally with intercepted synthetic network. The
 invoice fixture exercises nonempty owned invoice paging/selection, verified
 historical and editable lines, same-owner held read and save navigation,
+held Billee and Profile selection after leaving the directory,
 same-owner draft line preservation, an unconfirmed new-draft response and
 fresh-lookup/discard, plus account transitions. Its fixture rejects direct
 Table/SAS traffic; writes are only intercepted synthetic test responses.
 The earlier exact corrected candidate exposed the shared named Platform API
 retry policy replaying an unsafe POST on a synthetic lost response. This is
 tracked in [Niobium #52](https://github.com/niobium-nz/Niobium/issues/52); the
-Portal must adopt the verified shared non-retrying unsafe-method transport
-before claiming the uncertain-submit fixture passes. A date rendering issue
+Portal now adopts the verified signed shared .174 non-retrying unsafe-method
+transport; the prior exact candidate `54d89c5b` passed the intercepted uncertain
+submit fixture with five total synthetic writes and no replay. The current
+candidate's expanded browser cases must pass independently. A date rendering issue
 also surfaced because a locale was passed to a currency-code lookup; the
 editor now validates the locale and shows a busy state during submission.
 A resilience rejection is a status-less transport failure, not evidence of

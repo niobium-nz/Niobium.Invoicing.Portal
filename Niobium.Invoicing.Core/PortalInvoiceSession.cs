@@ -70,23 +70,30 @@ public sealed class PortalInvoiceSession(IAuthenticator authenticator, IInvoicin
     public long? FindUnconfirmedDraftId(PortalAccount current, long revision)
         => IsCurrent(current, revision) && account == current && submissionUnconfirmed ? draft?.Invoice.GetID() : null;
 
-    public async Task<Invoice> BuildAsync(PortalAccount expected, long revision, Guid billeeId, CancellationToken cancellationToken = default)
+    public async Task<Invoice> BuildAsync(PortalAccount expected, long revision, Guid billeeId,
+        Func<bool> isSelectionCurrent, CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(isSelectionCurrent);
+        EnsureCurrentSelection();
         long ticket = ++buildTicket;
         PortalAccount current = await PortalAccount.ReadAsync(authenticator, cancellationToken);
+        EnsureCurrentSelection();
         if (current != expected || !IsCurrent(current, revision))
             throw new ApplicationException(InternalError.AuthenticationRequired);
         if (ticket != buildTicket || FindUnconfirmedDraftId(current, revision).HasValue)
             throw new InvalidOperationException("Resolve the previous local invoice selection first.");
 
         BilleeRecord selected = await platform.GetBilleeAsync(billeeId, cancellationToken);
+        EnsureCurrentSelection();
         if (selected.BilleeId != billeeId || selected.DisabledAt.HasValue)
             throw new ApplicationException(InternalError.NotFound, "Billee is unavailable.");
         Biller profile = await profiles.RetrieveAsync(current.Group, current.Biller, forceRefresh: true, cancellationToken: cancellationToken)
             ?? throw new ApplicationException(InternalError.NotFound, "Profile not found.");
+        EnsureCurrentSelection();
         if (profile.GetUser() != current.Biller || profile.GetTenant() != current.Group
             || await PortalAccount.ReadAsync(authenticator, cancellationToken) != current || !IsCurrent(current, revision))
             throw new ApplicationException(InternalError.Forbidden);
+        EnsureCurrentSelection();
         if (ticket != buildTicket || FindUnconfirmedDraftId(current, revision).HasValue)
             throw new InvalidOperationException("The previous local invoice selection is no longer current.");
 
@@ -99,11 +106,21 @@ public sealed class PortalInvoiceSession(IAuthenticator authenticator, IInvoicin
             AddressLine1 = details.AddressLine1, AddressLine2 = details.AddressLine2, City = details.City,
             Suburb = details.Suburb, State = details.State, Zipcode = details.Zipcode, Country = details.Country
         };
-        account = current;
+        // No await after the last page/selection check: an obsolete card may
+        // not replace a same-owner draft when its Billee or Profile read returns.
         Invoice invoice = Invoice.BuildNew(Invoice.ParseID(DateTimeOffset.UtcNow), profile, billee);
+        EnsureCurrentSelection();
+        account = current;
         draft = new(invoice, []);
         submissionUnconfirmed = false;
         return invoice;
+
+        void EnsureCurrentSelection()
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!isSelectionCurrent())
+                throw new OperationCanceledException("The Billee selection is no longer current.");
+        }
     }
 
     public bool IsEditableDraft(PortalAccount current, long revision, Invoice invoice)

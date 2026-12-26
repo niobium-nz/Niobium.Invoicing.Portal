@@ -6,7 +6,7 @@ namespace Niobium.Invoicing.UI;
 
 [Display(Name = "Billee")]
 public sealed class BilleeViewModel(BilleeApplicationCard card, PortalAccount account, long revision,
-    PortalInvoiceSession session, INavigator navigator, Action<string> reportError) : BaseViewModel
+    PortalInvoiceSession session, INavigator navigator, Func<BilleeViewModel, bool> isCurrent, Action<string> reportError) : BaseViewModel
 {
     private bool busy;
     public override bool IsBusy => busy;
@@ -27,10 +27,14 @@ public sealed class BilleeViewModel(BilleeApplicationCard card, PortalAccount ac
     [Display(Name = "Issue Invoice")]
     public async Task IssueAsync()
     {
-        if (busy) return;
+        if (busy || !isCurrent(this) || !session.IsCurrent(account, revision)) return;
+        string startingUri = navigator.CurrentUri;
+        bool SelectionIsCurrent() => isCurrent(this) && session.IsCurrent(account, revision)
+            && String.Equals(navigator.CurrentUri, startingUri, StringComparison.Ordinal);
         busy = true;
         try
         {
+            if (!SelectionIsCurrent()) return;
             if (session.FindUnconfirmedDraftId(account, revision) is long pending)
             {
                 // Resolve an ambiguous earlier submission rather than silently
@@ -38,15 +42,16 @@ public sealed class BilleeViewModel(BilleeApplicationCard card, PortalAccount ac
                 await navigator.NavigateToAsync(FormattableString.Invariant($"/invoices/{pending}"));
                 return;
             }
-            Invoice invoice = await session.BuildAsync(account, revision, card.BilleeId);
+            Invoice invoice = await session.BuildAsync(account, revision, card.BilleeId, SelectionIsCurrent);
+            if (!SelectionIsCurrent()) return;
             if (!session.IsEditableDraft(account, revision, invoice))
                 throw new ApplicationException(InternalError.AuthenticationRequired);
             await navigator.NavigateToAsync(FormattableString.Invariant($"/invoices/{invoice.GetID()}"));
         }
         catch (Exception error) when (error is HttpRequestException or System.Text.Json.JsonException or
-            InvalidOperationException or ApplicationException)
+            InvalidOperationException or ApplicationException or OperationCanceledException)
         {
-            reportError("The Billee or your billing Profile could not be loaded. Reload the directory.");
+            if (SelectionIsCurrent()) reportError("The Billee or your billing Profile could not be loaded. Reload the directory.");
         }
         finally { busy = false; }
     }

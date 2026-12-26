@@ -25,6 +25,10 @@ public abstract class OwnedApplicationListViewModel<TCard>(IAuthenticator authen
         long revision, string? cursor, CancellationToken cancellationToken);
     protected abstract string KeyOf(TCard card);
 
+    // A refresh or owner transition removes the old card itself, not just its
+    // displayed row. Pagination leaves already-loaded cards current.
+    protected bool ContainsCurrentCard(TCard card) => CurrentAccount && cards.Contains(card);
+
     public async Task InitializeAsync(CancellationToken cancellationToken = default)
     {
         if (!IsInitialized)

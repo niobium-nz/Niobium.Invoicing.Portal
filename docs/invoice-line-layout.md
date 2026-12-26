@@ -1,40 +1,33 @@
 # Invoice line layout compatibility
 
-Related: Portal #3, Invoicing #120.
+Related: Portal #3 (historical layout introduction), Portal #5 and Invoicing
+#167 (server-owned application queries).
 
-The persisted invoice checkpoint is authoritative. The shared Contracts 2.0.113
-`GetItemLayout()` chooses either the existing legacy InvoiceItem table query
-or the authenticated service GET `/{issuer}/invoices/{invoice}/items` for scoped
-lines. The latter returns the same logical InvoiceItem contract, not the physical
-owner-partitioned storage row. Unknown checkpoints and failed reads never select
-the other layout, and the detail page does not expose editing when lines failed
-to load. The legacy read path/permissions remain unchanged.
+Current Portal access does not select a physical invoice item layout. Published
+Invoicing Contracts 2.0.136 supplies the channel-neutral owned query DTOs.
+The ordinary application-bearer `POST /invoices/get` returns a verified
+committed logical snapshot for either historical legacy or scoped invoice
+lines. The server derives the biller and group; the Portal does not request
+raw storage signatures, query a Table, inspect legacy checkpoint internals, or
+fall back to another source. Unknown or unverified lines and failed reads
+cannot open an editable invoice.
 
 The existing POST /invoices is unchanged, including NotifyBillee=false. The
 server's 30-minute maximum invoice age remains authoritative; older invoices
-are displayed read-only, and the UI checks age again before editing/saving.
-No new hosting or PROD configuration is introduced.
+display read-only. The local editor also checks age immediately before
+editing/saving. No new hosting or PROD configuration is introduced.
 
-Offline Release browser regression: five controlled cases (legacy, scoped,
-403, unsupported checkpoint, and fresh scoped), own fixture API bearer, no
-fallback, historical details/totals, and one intercepted normal Save request
-preserving the logical line. The fixture never transmits its synthetic requests
-outside the loopback/intercepted browser. Real TEST acceptance remains pending
-on deployment of the matching service candidate and synthetic fixtures.
+Normal PR checks serve the actual local Release browser artifact and intercept
+all network through the synthetic fixture. Current coverage includes both
+committed layouts, same-owner navigation and local draft line preservation,
+ownership errors, explicit unresolved-draft reconciliation and no unsafe
+automatic POST retries. See [current authentication verification](authentication-verification.md)
+for the exact shared package graph, acceptance process and historical receipts.
+Earlier direct Table legacy and scoped logical GET tests were valid for that
+historical version only, not acceptance of today's browser API.
 
-For an explicitly authorized synthetic TEST acceptance, serve the matching local
-Release then run:
-
-```sh
-python tests/browser/verify_test_scoped_items.py http://127.0.0.1:48727 \
-  --expected-server <reviewed-exact-test-commit> \
-  --receipt /private/local/path/fresh-synthetic-fixture.json
-```
-
-This is not part of unattended CI: it creates one synthetic biller/billee and
-invoice via the normal TEST auth/owned Billee SAS and invoice API, edits using the
-actual browser detail, and verifies the readback. It does not send a notification.
-The private 0600 receipt records identifiers for separately authorized fixture
-reconciliation (never tokens or codes); it is not automatically deleted or
-committed. Execute only when the candidate publisher has succeeded, and never
-point this script at another environment or real billee.
+The optional real TEST helper described in authentication-verification.md
+uses the ordinary owned POST query endpoint after its existing separate
+synthetic fixture setup. It remains subject to exact scoped authorization;
+it is not a prerequisite for an operator to manually reproduce ordinary PR
+acceptance. Do not run it against real invoice/Billee records or other tiers.

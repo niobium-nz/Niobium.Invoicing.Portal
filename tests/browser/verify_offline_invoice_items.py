@@ -34,8 +34,8 @@ def main():
     origin = urlsplit(sys.argv[1]); assert origin.hostname == '127.0.0.1'
     state = {'bad': [], 'details': [], 'directory':[], 'invoicePages':[], 'writes': [], 'loginSid':SID,
              'draftId':None, 'oldDraftReads':[], 'profileReads':[], 'holdFirst':False, 'secondOwnerPages':0,
-             'holdDetail':None, 'holdWrite':None, 'uncertainDraftId':None, 'uncertainReads':[]}
-    held=[]; held_detail=[]; held_write=[]
+             'holdDetail':None, 'holdWrite':None, 'holdBillee':False, 'holdProfile':False, 'uncertainDraftId':None, 'uncertainReads':[]}
+    held=[]; held_detail=[]; held_write=[]; held_billee=[]; held_profile=[]
     headers = {'access-control-allow-origin':'*','access-control-allow-headers':'*',
                'access-control-allow-methods':'GET, POST, OPTIONS',
                'access-control-expose-headers':'Authorization','cache-control':'no-store'}
@@ -65,6 +65,12 @@ def main():
         data=invoice(kind)
         return {'summary':data['details']['summary'],'taxCurrency':data['taxCurrency'],'subtotalCurrency':data['subtotalCurrency'],
                 'culture':data['culture'],'timeZone':data['timeZone']}
+    def profile_result():
+        return {'partitionKey':APP,'rowKey':SID,'businessName':'First synthetic biller',
+                'paymentInstructions':'First owner draft instructions','currency':'NZD','culture':'en-NZ','timeZone':'Pacific/Auckland'}
+    def billee_result():
+        return {'billeeId':BILLEE,'version':'fixture-directory-version','disabledAt':None,
+                'details':{'name':'First synthetic billee','currency':'NZD','culture':'en-NZ','timeZone':'Pacific/Auckland','addressLine1':'Fixture address'}}
     def route_fixture(route):
         r=route.request; u=urlsplit(r.url)
         if u.hostname==origin.hostname and u.port==origin.port: route.continue_(); return
@@ -84,13 +90,15 @@ def main():
         if u.hostname==IDENTITY and u.path==f'/profile/{APP}/{SID}' and r.method=='GET':
             assert token_subject(r.headers.get('authorization','').split(' ',1)[1])==SID
             state['profileReads'].append(SID)
-            route.fulfill(status=200,headers=headers,json={'partitionKey':APP,'rowKey':SID,'businessName':'First synthetic biller',
-                'paymentInstructions':'First owner draft instructions','currency':'NZD','culture':'en-NZ','timeZone':'Pacific/Auckland'}); return
+            if state['holdProfile']:
+                state['holdProfile']=False; held_profile.append(route); return
+            route.fulfill(status=200,headers=headers,json=profile_result()); return
         if u.hostname==INVOICE and u.path=='/billees/get' and r.method=='POST':
             assert request_subject(r)==SID
             body=json.loads(r.post_data or '{}'); assert body=={'billeeId':BILLEE}
-            route.fulfill(status=200,headers=headers,json={'billeeId':BILLEE,'version':'fixture-directory-version','disabledAt':None,
-                'details':{'name':'First synthetic billee','currency':'NZD','culture':'en-NZ','timeZone':'Pacific/Auckland','addressLine1':'Fixture address'}}); return
+            if state['holdBillee']:
+                state['holdBillee']=False; held_billee.append(route); return
+            route.fulfill(status=200,headers=headers,json=billee_result()); return
         if u.hostname==INVOICE and u.path=='/billees/query' and r.method=='POST':
             owner=request_subject(r)
             body=json.loads(r.post_data or '{}'); assert 'billerId' not in body and 'tenant' not in body
@@ -291,6 +299,33 @@ def main():
         for field,value in ((text_field('Subject'),'Unconfirmed draft line'),(text_field('Description'),'Synthetic draft description'),
                             (number_field('UnitPrice'),'12.34'),(number_field('Quantity'),'2')):
             field.fill(value); field.press('Tab')
+        # An old Billee card is invalidated when the same owner leaves the
+        # directory. Exercise a held Billee response and a held Profile response
+        # separately, checking that the current editor navigation and the
+        # already-existing local draft (including lines) survive both.
+        profile_count=len(state['profileReads'])
+        for flag,slot,result,profile_increment in (('holdBillee',held_billee,billee_result,0),
+                                                   ('holdProfile',held_profile,profile_result,1)):
+            navigate('/billees')
+            page.get_by_text('First synthetic billee',exact=True).wait_for(timeout=20000)
+            state[flag]=True
+            page.get_by_role('button',name='Issue Invoice').first.click()
+            wait_held(slot)
+            navigate(invoice_url('route-b'))
+            page.get_by_role('button',name='Save Invoice').wait_for(timeout=20000)
+            try:
+                slot.pop().fulfill(status=200,headers=headers,json=result())
+            except Error:
+                pass  # A cancelled obsolete response is also safe.
+            page.wait_for_timeout(650)
+            assert urlsplit(page.url).path==invoice_url('route-b')
+            assert text_field('Subject').input_value()=='route-b fixture line'
+            profile_count+=profile_increment
+            assert len(state['profileReads'])==profile_count and len(state['writes'])==4
+            navigate(uncertain_path)
+            page.get_by_role('button',name='Save Invoice').wait_for(timeout=20000)
+            assert text_field('Subject').input_value()=='Unconfirmed draft line'
+            assert not state['uncertainReads']
         navigate('/invoices')
         page.get_by_role('heading',name='Invoices').wait_for(timeout=20000)
         navigate(uncertain_path)
@@ -326,7 +361,7 @@ def main():
         page.get_by_role('button',name='Issue Invoice').first.click()
         page.get_by_role('button',name='Save Invoice').wait_for(timeout=20000)
         state['draftId']=int(urlsplit(page.url).path.rsplit('/',1)[-1])
-        assert state['profileReads']==[SID,SID] and len(state['writes'])==5
+        assert state['profileReads']==[SID,SID,SID] and len(state['writes'])==5
         switch_account('second@example.invalid')
         page.get_by_text('Other owner only',exact=True).wait_for(timeout=20000)
         assert not page.get_by_text('First synthetic billee',exact=True).count()
@@ -364,7 +399,8 @@ def main():
               'directoryPages':state['directory'],'invoicePages':state['invoicePages'],'directTableRequests':0,'writes':len(state['writes']),
               'directAccountTransitions':True,'discardedOldDraftAcrossOwners':True,'delayedOldPageDiscarded':True,
               'sameOwnerLateReadDiscarded':True,'sameOwnerLateSaveStayedOnCurrentRoute':True,
-              'localDraftLinesPreservedOnRemount':True,'uncertainDraftRequiresOwnedLookupAndExplicitDiscard':True}))
+              'localDraftLinesPreservedOnRemount':True,'obsoleteBilleeAndProfileSelectionDiscarded':True,
+              'uncertainDraftRequiresOwnedLookupAndExplicitDiscard':True}))
         context.close(); browser.close()
 
 if __name__=='__main__':main()
