@@ -27,7 +27,9 @@ Earlier direct Table legacy and scoped logical GET tests were valid for that
 historical version only, not acceptance of today's browser API.
 
 The optional real TEST helper described in authentication-verification.md
-uses the ordinary owned POST query endpoint after its existing separate
-synthetic fixture setup. It remains subject to exact scoped authorization;
+uses normal owned Billee create and exact lookup for its separate synthetic
+seed, then the existing notify-false invoice and owned POST query endpoint.
+The source requires the accepted deployed command service and rejects Table/SAS
+throughout. It remains subject to exact scoped authorization;
 it is not a prerequisite for an operator to manually reproduce ordinary PR
 acceptance. Do not run it against real invoice/Billee records or other tiers.

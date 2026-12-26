@@ -58,17 +58,25 @@ development and no Portal deployment is intended.
 The optional real TEST helper `tests/browser/verify_test_portal.py` observes
 actual synthetic registration, exact owned POST query authorization and cache
 renewal; it rejects any runtime Table/SAS request. The existing separately
-scoped `verify_test_scoped_items.py` helper retains one explicit synthetic
-Billee Table POST/SAS seed before the normal browser verification, only while
-its exact fixture setup is active. After seeding it rejects direct Table/SAS
-traffic and verifies owned `POST /invoices/get`, the expected synthetic
-ordinary edit and server-owned logical readback. That temporary fixture seed is
-not normal Portal behavior and does not justify retaining or granting new
-browser privileges. The private synthetic fixture receipt now uses Billee
-terminology. Executing these live TEST helpers requires the applicable exact
-synthetic scope and accepted deployed TEST baseline; their updated source
-does not claim a fresh actual run, real data changes, new roles, deployment
-or manual user acceptance.
+scoped `verify_test_scoped_items.py` helper now prepares its synthetic
+Billee through the ordinary application-owned `POST /billees/create` contract
+tracked by Invoicing #164/#180. One acknowledged create and exact owned
+`/billees/get` version/profile readback must complete before the existing
+synthetic no-notification invoice. The route guard refuses all Table/SAS
+traffic throughout, additional create attempts or other Billee mutations.
+An unconfirmed create/read/issue stops, retaining the existing private fixture
+receipt; nothing retries automatically. Subsequent browser verification
+remains the owned `POST /invoices/get`, synthetic ordinary edit and server
+logical readback. No normal UI Billee mutation screen or direct grant
+retirement is inferred from this updated optional fixture.
+
+Normal hosted checks exercise this exact seed script through wholly mocked
+HTTP responses and its pure route guard, with no actual test identity, token,
+credential, resource or business operation. Executing either real TEST helper
+requires the applicable exact synthetic authorization and accepted deployed
+TEST baseline containing the required owned command; syntax/intercepted
+source proof does not claim a fresh live helper run, actual role/data changes,
+deployment or manual user acceptance.
 
 ## Historical released dependencies and artifact (pre-owned-query Portal)
 

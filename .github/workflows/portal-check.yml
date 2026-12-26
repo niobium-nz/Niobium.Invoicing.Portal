@@ -25,6 +25,10 @@ jobs:
         run: dotnet run --project tests/PortalSettingsCheck/PortalSettingsCheck.csproj -c Release
       - name: Verify separately scoped TEST browser helper syntax (no live calls)
         run: python3 -c "import ast,pathlib; [ast.parse(pathlib.Path(p).read_text(encoding='utf-8'), filename=p) for p in ('tests/browser/verify_test_portal.py','tests/browser/verify_test_scoped_items.py')]"
+      - name: Verify owned fixture seed and guard offline (no live calls)
+        run: |
+          python3 -m unittest discover -s tests/browser -p test_scoped_seed_guard.py
+          node --test tests/browser/verify_offline_scoped_seed.cjs
       - name: Configure TEST release
         run: cp Niobium.Invoicing.Portal/config/appsettings.test.example.json Niobium.Invoicing.Portal/wwwroot/appsettings.json
       - name: Refresh exact selected source lockfiles (explicit dependency update only)
