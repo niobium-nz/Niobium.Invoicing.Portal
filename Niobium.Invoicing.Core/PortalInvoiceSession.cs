@@ -32,6 +32,9 @@ public sealed record PortalAccount(Guid Biller, Guid Group)
     }
 }
 
+/// <summary>One local, never-submitted draft including its editable lines.</summary>
+public sealed record PortalLocalInvoiceDraft(Invoice Invoice, List<InvoiceItem> Items);
+
 /// <summary>Only this browser's unsaved new invoice, never a persisted record or a table repository.</summary>
 public sealed class PortalInvoiceSession(IAuthenticator authenticator, IInvoicingPlatformService platform,
     IProfileService<Biller> profiles)
@@ -39,7 +42,9 @@ public sealed class PortalInvoiceSession(IAuthenticator authenticator, IInvoicin
     private PortalAccount? observedAccount;
     private bool observed;
     private PortalAccount? account;
-    private Invoice? draft;
+    private PortalLocalInvoiceDraft? draft;
+    private bool submissionUnconfirmed;
+    private long buildTicket;
 
     public long AccountRevision { get; private set; }
 
@@ -47,7 +52,7 @@ public sealed class PortalInvoiceSession(IAuthenticator authenticator, IInvoicin
     public bool ObserveAccount(PortalAccount? current)
     {
         if (observed && observedAccount == current)
-            return false; // Ordinary renewal for the same owner keeps the local draft.
+            return false; // Ordinary renewal for the same owner keeps the local draft and lines.
         observed = true;
         observedAccount = current;
         AccountRevision++;
@@ -62,11 +67,18 @@ public sealed class PortalInvoiceSession(IAuthenticator authenticator, IInvoicin
     public bool IsCurrent(PortalAccount current, long revision)
         => observed && observedAccount == current && AccountRevision == revision;
 
+    public long? FindUnconfirmedDraftId(PortalAccount current, long revision)
+        => IsCurrent(current, revision) && account == current && submissionUnconfirmed ? draft?.Invoice.GetID() : null;
+
     public async Task<Invoice> BuildAsync(PortalAccount expected, long revision, Guid billeeId, CancellationToken cancellationToken = default)
     {
+        long ticket = ++buildTicket;
         PortalAccount current = await PortalAccount.ReadAsync(authenticator, cancellationToken);
         if (current != expected || !IsCurrent(current, revision))
             throw new ApplicationException(InternalError.AuthenticationRequired);
+        if (ticket != buildTicket || FindUnconfirmedDraftId(current, revision).HasValue)
+            throw new InvalidOperationException("Resolve the previous local invoice selection first.");
+
         BilleeRecord selected = await platform.GetBilleeAsync(billeeId, cancellationToken);
         if (selected.BilleeId != billeeId || selected.DisabledAt.HasValue)
             throw new ApplicationException(InternalError.NotFound, "Billee is unavailable.");
@@ -75,6 +87,9 @@ public sealed class PortalInvoiceSession(IAuthenticator authenticator, IInvoicin
         if (profile.GetUser() != current.Biller || profile.GetTenant() != current.Group
             || await PortalAccount.ReadAsync(authenticator, cancellationToken) != current || !IsCurrent(current, revision))
             throw new ApplicationException(InternalError.Forbidden);
+        if (ticket != buildTicket || FindUnconfirmedDraftId(current, revision).HasValue)
+            throw new InvalidOperationException("The previous local invoice selection is no longer current.");
+
         BilleeDetails details = selected.Details;
         Billee billee = new()
         {
@@ -85,24 +100,66 @@ public sealed class PortalInvoiceSession(IAuthenticator authenticator, IInvoicin
             Suburb = details.Suburb, State = details.State, Zipcode = details.Zipcode, Country = details.Country
         };
         account = current;
-        draft = Invoice.BuildNew(Invoice.ParseID(DateTimeOffset.UtcNow), profile, billee);
-        return draft;
+        Invoice invoice = Invoice.BuildNew(Invoice.ParseID(DateTimeOffset.UtcNow), profile, billee);
+        draft = new(invoice, []);
+        submissionUnconfirmed = false;
+        return invoice;
     }
 
-    public Invoice? TakeForEditor(PortalAccount current, long revision, long invoiceId)
+    public bool IsEditableDraft(PortalAccount current, long revision, Invoice invoice)
+        => IsCurrent(current, revision) && account == current && !submissionUnconfirmed
+            && ReferenceEquals(draft?.Invoice, invoice);
+
+    public PortalLocalInvoiceDraft? TakeForEditor(PortalAccount current, long revision, long invoiceId)
     {
         if (!IsCurrent(current, revision))
             throw new ApplicationException(InternalError.AuthenticationRequired);
-        return account == current && draft?.GetID() == invoiceId ? draft : null;
+        return account == current && !submissionUnconfirmed && draft?.Invoice.GetID() == invoiceId ? draft : null;
     }
 
-    public void Complete(PortalAccount current, long revision, long invoiceId)
+    public void AddDraftItem(PortalAccount current, long revision, Invoice invoice, InvoiceItem item)
     {
-        if (IsCurrent(current, revision) && account == current && draft?.GetID() == invoiceId)
+        if (!IsEditableDraft(current, revision, invoice) || draft == null)
+            throw new InvalidOperationException("The local invoice is no longer editable.");
+        draft.Items.Add(item);
+    }
+
+    /// <summary>Retire the local retry path before dispatching a possible server mutation.</summary>
+    public void BeginDraftSubmission(PortalAccount current, long revision, Invoice invoice)
+    {
+        if (!IsEditableDraft(current, revision, invoice))
+            throw new InvalidOperationException("The local invoice is no longer editable.");
+        submissionUnconfirmed = true;
+        buildTicket++; // A pending Billee selection must not overwrite this unsettled draft.
+    }
+
+    public void CompleteDraftSubmission(PortalAccount current, long revision, Invoice invoice)
+    {
+        if (IsCurrent(current, revision) && account == current && submissionUnconfirmed
+            && ReferenceEquals(draft?.Invoice, invoice))
             Clear();
     }
 
-    private void Clear() { account = null; draft = null; }
+    /// <summary>Call only after a fresh owned server read was fully verified for this invoice.</summary>
+    public void CompleteReconciledDraft(PortalAccount current, long revision, long invoiceId)
+    {
+        if (FindUnconfirmedDraftId(current, revision) == invoiceId)
+            Clear();
+    }
+
+    /// <summary>Explicitly discard only this local unresolved draft; no server action.</summary>
+    public bool DiscardUnconfirmedDraft(PortalAccount current, long revision, long invoiceId)
+    {
+        if (FindUnconfirmedDraftId(current, revision) != invoiceId)
+            return false;
+        Clear();
+        return true;
+    }
+
+    private void Clear()
+    {
+        account = null; draft = null; submissionUnconfirmed = false; buildTicket++;
+    }
 }
 
 /// <summary>

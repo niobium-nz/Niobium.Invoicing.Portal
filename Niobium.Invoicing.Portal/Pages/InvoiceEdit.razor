@@ -1,5 +1,5 @@
 ﻿@layout MainLayout
-@page "/invoices/{InvoiceID}"
+@page "/invoices/{InvoiceID:long}"
 @using Niobium.Invoicing.UI
 @implements IDisposable
 
@@ -9,6 +9,14 @@
 @if (ViewModel.ItemsError != null)
 {
     <p role="alert">@ViewModel.ItemsError</p>
+    @if (ViewModel.CanReload)
+    {
+        <button @onclick="ViewModel.ReloadAsync">Check invoice again</button>
+    }
+    @if (ViewModel.CanDiscardUnconfirmedDraft)
+    {
+        <button @onclick="ViewModel.DiscardUnconfirmedDraftAsync">Discard unconfirmed local draft</button>
+    }
 }
 else if (!ViewModel.ItemsLoaded || !ViewModel.CurrentAccount)
 {
@@ -16,7 +24,7 @@ else if (!ViewModel.ItemsLoaded || !ViewModel.CurrentAccount)
 }
 else if (ViewModel.CanEdit)
 {
-    <StackEditView Data="ViewModel" />
+    <StackEditView @key="InvoiceID" Data="ViewModel" />
 }
 else
 {
@@ -50,24 +58,26 @@ else
 }
 
 @code {
+    private bool disposed;
+
     [Parameter]
-    public string? InvoiceID { get; set; }
+    public long InvoiceID { get; set; }
 
     [Inject]
     public required InvoiceEditViewModel ViewModel { get; set; }
 
     protected override void OnInitialized() => ViewModel.RefreshRequested += Changed;
-    private void Changed(object? sender, EventArgs e) => _ = InvokeAsync(StateHasChanged);
-
-    protected override async Task OnParametersSetAsync()
+    private void Changed(object? sender, EventArgs e)
     {
-        if (string.IsNullOrWhiteSpace(InvoiceID) || !long.TryParse(InvoiceID, out var id))
-        {
-            throw new ArgumentNullException(nameof(InvoiceID), "InvoiceID cannot be null or empty.");
-        }
-
-        await ViewModel.InitializeAsync(id);
+        if (!disposed) _ = InvokeAsync(StateHasChanged);
     }
 
-    public void Dispose() => ViewModel.RefreshRequested -= Changed;
+    protected override Task OnParametersSetAsync() => ViewModel.InitializeAsync(InvoiceID);
+
+    public void Dispose()
+    {
+        disposed = true;
+        ViewModel.RefreshRequested -= Changed;
+        ViewModel.Deactivate();
+    }
 }

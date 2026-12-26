@@ -31,8 +31,15 @@ public sealed class BilleeViewModel(BilleeApplicationCard card, PortalAccount ac
         busy = true;
         try
         {
+            if (session.FindUnconfirmedDraftId(account, revision) is long pending)
+            {
+                // Resolve an ambiguous earlier submission rather than silently
+                // replacing it with a new local invoice.
+                await navigator.NavigateToAsync(FormattableString.Invariant($"/invoices/{pending}"));
+                return;
+            }
             Invoice invoice = await session.BuildAsync(account, revision, card.BilleeId);
-            if (!session.IsCurrent(account, revision))
+            if (!session.IsEditableDraft(account, revision, invoice))
                 throw new ApplicationException(InternalError.AuthenticationRequired);
             await navigator.NavigateToAsync(FormattableString.Invariant($"/invoices/{invoice.GetID()}"));
         }

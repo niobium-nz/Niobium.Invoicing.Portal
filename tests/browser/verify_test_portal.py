@@ -5,7 +5,7 @@ import base64
 import json
 import subprocess
 import uuid
-from urllib.parse import urlsplit, parse_qs
+from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright
 
 APP = '5477d2db-2bdb-4488-9742-df4ea7c18225'
@@ -43,10 +43,34 @@ def endpoint(response, host, path):
     return url.hostname == host and url.path == path
 
 
+def owned_application_query(response, owner, expected_invoice=None):
+    # Observe the actual browser application's synthetic owner/group binding.
+    # Return a boolean only; never retain/log bearer, claims, or request body.
+    try:
+        headers = response.request.all_headers()
+        auth = headers.get('authorization', '')
+        if not auth.startswith('Bearer ') or response.request.method != 'POST':
+            return False
+        part = auth.split(' ', 1)[1].split('.')[1]
+        claims = json.loads(base64.urlsafe_b64decode(part + '=' * (-len(part) % 4)))
+        sid = claims.get('http://schemas.xmlsoap.org/ws/2005/05/identity/claims/sid', claims.get('sid'))
+        group = claims.get('http://schemas.microsoft.com/ws/2008/06/identity/claims/groupsid', claims.get('groupsid'))
+        body = json.loads(response.request.post_data or '{}')
+        if not isinstance(body, dict) or str(uuid.UUID(sid)) != owner or str(uuid.UUID(group)) != APP:
+            return False
+        if expected_invoice is not None:
+            return body == {'invoiceId': expected_invoice}
+        path = urlsplit(response.url).path
+        allowed = {'limit', 'cursor', 'name', 'includeDisabled'} if path == '/billees/query' else {'billeeId', 'pageSize', 'continuation'}
+        return path in ('/billees/query', '/invoices/query') and set(body).issubset(allowed)
+    except (ValueError, TypeError, IndexError, AttributeError):
+        return False
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('origin', help='Loopback origin serving your isolated local Release artifact')
-    parser.add_argument('--no-remember', action='store_true', help='Prove transient browser session retains no saved tokens or SAS')
+    parser.add_argument('--no-remember', action='store_true', help='Prove transient browser session retains no saved tokens')
     args = parser.parse_args()
     origin = urlsplit(args.origin)
     if (origin.scheme not in ('http', 'https') or origin.hostname not in ('localhost', '127.0.0.1')
@@ -59,37 +83,33 @@ def main():
     with sync_playwright() as p:
         browser = p.chromium.launch(channel='chrome', headless=True)
         context = browser.new_context()
-        # Permit only the chosen local origin and the three exact TEST HTTPS hosts.
-        # A wrong-tier resource grant or unexpected external request is aborted before
-        # credentials/queries can be sent there.
+        # Permit only the chosen local origin and exact TEST application/Identity hosts.
+        # The Portal must never use a resource grant or direct Table. Abort any
+        # such runtime request, even to a previously approved TEST storage host.
         prohibited = []
         def guard(route):
             u = urlsplit(route.request.url)
             local = (u.scheme, u.hostname, u.port) == (origin.scheme, origin.hostname, origin.port)
-            test = u.scheme == 'https' and u.port in (None, 443) and u.hostname in (IDENTITY, INVOICE, TEST_TABLE)
-            if local or test:
+            test = u.scheme == 'https' and u.port in (None, 443) and u.hostname in (IDENTITY, INVOICE)
+            legacy = u.hostname == TEST_TABLE or u.hostname == INVOICE and u.path == '/rsas'
+            if not legacy and (local or test):
                 route.continue_()
                 return
-            prohibited.append(u.hostname or 'unknown')
+            prohibited.append('legacy-storage' if legacy else 'unexpected-host')
             route.abort()
         context.route('**/*', guard)
         page = context.new_page()
         exchanges = []
-        resources = []
-        table_reads = []
+        queries = []
         owner = None
         def response_seen(response):
             if endpoint(response, INVOICE, '/token'):
                 exchanges.append((response.request.method, response.status,
                                   response.headers.get('content-type', '').split(';')[0],
                                   response.request.headers.get('content-type', '').split(';')[0]))
-            if endpoint(response, INVOICE, '/rsas'):
-                resources.append(response.status)
             url = urlsplit(response.url)
-            if url.hostname == TEST_TABLE and response.request.method == 'GET':
-                # Do not retain SAS query secrets; record only the table name, status and owner-filter match.
-                table_reads.append((url.path.split('/')[-1].split('(')[0], response.status,
-                    owner is not None and owner.lower() in ' '.join(parse_qs(url.query).get('$filter', [])).lower()))
+            if url.hostname == INVOICE and url.path in ('/billees/query', '/invoices/query') and response.request.method == 'POST':
+                queries.append((url.path, response.status, owner is not None and owned_application_query(response, owner)))
         page.on('response', response_seen)
         page.goto(args.origin.rstrip('/') + '/login', wait_until='domcontentloaded', timeout=120000)
         page.locator('#email').wait_for(timeout=120000)
@@ -141,17 +161,17 @@ def main():
         assert exchanges and all(x[0] == 'POST' and x[3] == 'application/x-www-form-urlencoded' for x in exchanges)
         assert any(x[1] == 200 and x[2] == 'application/json' for x in exchanges)
         assert not prohibited
-        print(json.dumps({'exchangeMethodsAndStatuses': exchanges, 'resourceStatuses': resources}), flush=True)
-        assert 200 in resources, 'No successful owned-resource SAS observed.'
-        # Both read-only protected screens must query the verified subject partition.
-        print(json.dumps({'tableReads': table_reads}), flush=True)
-        assert any('Billee' in name and status == 200 and own for name,status,own in table_reads)
-        assert any('Invoice' in name and status == 200 and own for name,status,own in table_reads)
+        print(json.dumps({'exchangeMethodsAndStatuses': exchanges, 'ownedQueryStatuses': queries}), flush=True)
+        # Both normal application-owned screens use POST with the verified
+        # synthetic bearer owner/group and no caller-selected partition.
+        assert any(path == '/billees/query' and status == 200 and own for path,status,own in queries)
+        assert any(path == '/invoices/query' and status == 200 and own for path,status,own in queries)
+        assert all(own for _,status,own in queries if status == 200)
         if args.no_remember:
             empty = page.evaluate("() => ['idToken','accessToken','resourceTokens'].every(key => [null, '', '{}'].includes(localStorage.getItem(key)))")
             assert empty, 'Non-remembered session persisted credentials.'
-            steps += ['owned-resource-sas', 'no-remember-cache-empty']
-            print(json.dumps({'steps': steps, 'exchangeMethodsAndStatuses': exchanges, 'resourceStatuses': resources, 'tableReads': table_reads, 'browser': browser.version}))
+            steps += ['owned-application-queries', 'no-remember-cache-empty']
+            print(json.dumps({'steps': steps, 'exchangeMethodsAndStatuses': exchanges, 'ownedQueryStatuses': queries, 'browser': browser.version}))
             context.close(); browser.close()
             return
         # The old shared browser cache used the same keys. An absent cached access token
@@ -159,10 +179,12 @@ def main():
         # The actual expired-token path is a separate acceptance case if lifetimes permit.
         page.evaluate("localStorage.removeItem('accessToken')")
         prior = len(exchanges)
+        before_queries = len(queries)
         page.reload(wait_until='domcontentloaded', timeout=120000)
         page.get_by_role('heading', name='Billees').wait_for(timeout=90000)
         page.wait_for_timeout(3000)
         assert len(exchanges) > prior and exchanges[-1][0] == 'POST' and exchanges[-1][1] == 200
+        assert any(path == '/billees/query' and status == 200 and own for path,status,own in queries[before_queries:])
         steps.append('cached-assertion-renewal')
         # Only record lifetime metadata; advancing browser time alone would make the
         # server's fresh token look expired too. Use a real expiry test in a bounded
@@ -185,17 +207,20 @@ def main():
         code = read_code(email, None, pending=False)
         page.locator('#code').fill(code)
         prior = len(exchanges)
+        before_queries = len(queries)
         page.get_by_role('button', name='Sign in', exact=True).click()
         del code
         page.get_by_role('heading', name='Invoices').wait_for(timeout=90000)
+        page.wait_for_timeout(3000)
         assert len(exchanges)==prior+1 and exchanges[-1][0]=='POST' and exchanges[-1][1]==200
+        assert any(path == '/invoices/query' and status == 200 and own for path,status,own in queries[before_queries:])
         assert str(uuid.UUID(read_row(email)['User']))==owner
         steps.append('returning-biller-same-subject-no-registration')
         # There was never a deployed Portal; cache reopening and controlled local
         # expiry are testable here, not a prior public deployment upgrade.
         assert not prohibited
-        steps.append('owned-resource-sas')
-        print(json.dumps({'steps': steps, 'exchangeMethodsAndStatuses': exchanges, 'resourceStatuses': resources, 'tableReads': table_reads, 'browser': browser.version, 'accessAssertionExpiryGapSeconds': expiry_gap_seconds}))
+        steps.append('owned-application-queries')
+        print(json.dumps({'steps': steps, 'exchangeMethodsAndStatuses': exchanges, 'ownedQueryStatuses': queries, 'browser': browser.version, 'accessAssertionExpiryGapSeconds': expiry_gap_seconds}))
         context.close()
         browser.close()
 
