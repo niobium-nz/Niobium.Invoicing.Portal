@@ -1,6 +1,7 @@
 ﻿@layout MainLayout
-@page "/invoices/{InvoiceID}"
+@page "/invoices/{InvoiceID:long}"
 @using Niobium.Invoicing.UI
+@implements IDisposable
 
 <PageTitle>Invoice</PageTitle>
 
@@ -8,18 +9,37 @@
 @if (ViewModel.ItemsError != null)
 {
     <p role="alert">@ViewModel.ItemsError</p>
+    @if (ViewModel.CanReload)
+    {
+        <button @onclick="ViewModel.ReloadAsync">Check invoice again</button>
+    }
+    @if (ViewModel.CanDiscardUnconfirmedDraft)
+    {
+        <button @onclick="ViewModel.DiscardUnconfirmedDraftAsync">Discard unconfirmed local draft</button>
+    }
 }
-else if (!ViewModel.ItemsLoaded)
+else if (ViewModel.IsBusy)
+{
+    <p role="status">Loading or saving invoice…</p>
+}
+else if (!ViewModel.ItemsLoaded || !ViewModel.CurrentAccount)
 {
     <p>Loading invoice lines…</p>
 }
 else if (ViewModel.CanEdit)
 {
-    <StackEditView Data="ViewModel" />
+    <StackEditView @key="InvoiceID" Data="ViewModel" />
 }
 else
 {
-    <p>This invoice is outside the 30-minute editing window.</p>
+    @if (!ViewModel.WithinEditingWindow)
+    {
+        <p>This invoice is outside the 30-minute editing window.</p>
+    }
+    else
+    {
+        <p>This invoice is read-only.</p>
+    }
     <dl>
         <dt>Payment Instructions</dt><dd>@ViewModel.PaymentInstructions</dd>
         <dt>Terms and conditions</dt><dd>@ViewModel.Terms</dd>
@@ -42,19 +62,26 @@ else
 }
 
 @code {
+    private bool disposed;
+
     [Parameter]
-    public string? InvoiceID { get; set; }
+    public long InvoiceID { get; set; }
 
     [Inject]
     public required InvoiceEditViewModel ViewModel { get; set; }
 
-    protected override async Task OnInitializedAsync() 
+    protected override void OnInitialized() => ViewModel.RefreshRequested += Changed;
+    private void Changed(object? sender, EventArgs e)
     {
-        if (string.IsNullOrWhiteSpace(InvoiceID) || !long.TryParse(InvoiceID, out var id))
-        {
-            throw new ArgumentNullException(nameof(InvoiceID), "InvoiceID cannot be null or empty.");
-        }
+        if (!disposed) _ = InvokeAsync(StateHasChanged);
+    }
 
-        await ViewModel.InitializeAsync(id);
+    protected override Task OnParametersSetAsync() => ViewModel.InitializeAsync(InvoiceID);
+
+    public void Dispose()
+    {
+        disposed = true;
+        ViewModel.RefreshRequested -= Changed;
+        ViewModel.Deactivate();
     }
 }

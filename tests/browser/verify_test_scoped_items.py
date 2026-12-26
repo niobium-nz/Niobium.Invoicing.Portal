@@ -3,8 +3,8 @@
 import argparse, json, os, sys, uuid
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
-from urllib.parse import urlsplit
-from verify_test_portal import APP, IDENTITY, INVOICE, TEST_TABLE, read_row, read_code, endpoint
+from urllib.parse import urlsplit, parse_qs
+from verify_test_portal import APP, IDENTITY, INVOICE, TEST_TABLE, read_row, read_code, endpoint, owned_application_query
 from playwright.sync_api import sync_playwright
 
 API='https://'+INVOICE
@@ -14,7 +14,7 @@ def save_receipt(receipt,data):
     with os.fdopen(fd,'w') as f: json.dump(data,f)
 
 def main():
-    parser=argparse.ArgumentParser(description="Explicitly create one synthetic TEST customer/invoice and edit it in the local Release browser; no notification. Requires exact TEST candidate and fresh private receipt path.")
+    parser=argparse.ArgumentParser(description="Explicitly create one synthetic TEST billee/invoice and edit it in the local Release browser; no notification. Requires exact TEST candidate and fresh private receipt path.")
     parser.add_argument('origin')
     parser.add_argument('--expected-server',required=True)
     parser.add_argument('--receipt',required=True,type=Path)
@@ -33,12 +33,30 @@ def main():
         browser=p.chromium.launch(channel='chrome',headless=True)
         context=browser.new_context(viewport={'width':1600,'height':1800})
         bad=[]
+        owner=None
+        seed_active=False
+        seed_requests={'grant':0,'table':0}
         def guard(route):
             u=urlsplit(route.request.url)
-            if ((u.scheme,u.hostname,u.port)==(origin.scheme,origin.hostname,origin.port) or
-                u.scheme=='https' and u.port in (None,443) and u.hostname in (IDENTITY,INVOICE,TEST_TABLE)):
+            method=route.request.method
+            secure=u.scheme=='https' and u.port in (None,443)
+            legacy=u.hostname==TEST_TABLE or u.hostname==INVOICE and u.path=='/rsas'
+            # The existing, separately scoped synthetic fixture seed remains a
+            # single explicit write. No runtime browser query may use Table/SAS.
+            if seed_active and secure and owner is not None and legacy:
+                grant=u.hostname==INVOICE and u.path=='/rsas' and parse_qs(u.query)=={
+                    'type':['1'],'resource':['Billee'],'partition':[owner]}
+                table=u.hostname==TEST_TABLE and u.path=='/Billee'
+                if method=='OPTIONS' and (grant or table):
+                    route.continue_(); return
+                if grant and method=='GET' and seed_requests['grant']==0:
+                    seed_requests['grant']+=1; route.continue_(); return
+                if table and method=='POST' and seed_requests['table']==0:
+                    seed_requests['table']+=1; route.continue_(); return
+            if not legacy and ((u.scheme,u.hostname,u.port)==(origin.scheme,origin.hostname,origin.port) or
+                secure and u.hostname in (IDENTITY,INVOICE)):
                 route.continue_(); return
-            bad.append(u.hostname or 'unknown'); route.abort()
+            bad.append('legacy-storage' if legacy else 'unexpected-host'); route.abort()
         context.route('**/*',guard)
         page=context.new_page()
         page.goto(origin_url+'/login',timeout=120000)
@@ -65,45 +83,50 @@ def main():
             page.get_by_role('button',name='Register and sign in').click()
         assert registered.value.status==201
         page.get_by_role('heading',name='Billees').wait_for(timeout=90000)
-        customer=str(uuid.uuid4())
+        billee=str(uuid.uuid4())
         created=datetime.now(timezone.utc)
         created=created.replace(microsecond=(created.microsecond//1000)*1000)
         invoice=int((datetime(2100,1,1,tzinfo=timezone.utc)-created).total_seconds()*1000+0.5)
         marker='Synthetic scoped line '+uuid.uuid4().hex[:10]
-        save_receipt(args.receipt,{'email':email,'owner':owner,'customer':customer,'invoice':invoice,'marker':marker,'candidate':expected_server})
+        save_receipt(args.receipt,{'email':email,'owner':owner,'billee':billee,'invoice':invoice,'marker':marker,'candidate':expected_server})
         print('Synthetic account registered; creating exact owned fixture.',flush=True)
-        result=page.evaluate('''async x=>{
-          const token=localStorage.getItem('accessToken');
-          if(!token) throw new Error('Missing synthetic app token');
-          let part=token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'); const claims=JSON.parse(atob(part.padEnd(Math.ceil(part.length/4)*4,'=')));
-          const sid=claims['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/sid'] ?? claims.sid;
-          const group=claims['http://schemas.microsoft.com/ws/2008/06/identity/claims/groupsid'] ?? claims.groupsid;
-          if(!sid||!group||sid.toLowerCase()!==x.owner || group.toLowerCase()!==x.app) throw new Error('Unexpected synthetic owner/group');
-          const hdr={Authorization:'Bearer '+token};
-          const res=await fetch(x.api+'/rsas?type=1&resource=Billee&partition='+x.owner,{headers:hdr,cache:'no-store',redirect:'error'});
-          if(!res.ok) return {grant:res.status};
-          const grant=await res.json(), ctl=grant.control;
-          if(ctl.resource!=='Billee'||ctl.startPartitionKey!==x.owner||ctl.endPartitionKey!==x.owner||(ctl.permission&2)!==2) throw new Error('Unexpected fixture grant scope');
-          const customer=await fetch('https://'+x.table+'/Billee?'+grant.signature,{
-            method:'POST',redirect:'error',headers:{'Content-Type':'application/json','Accept':'application/json;odata=nometadata','x-ms-version':'2019-02-02','Prefer':'return-no-content'},
-            body:JSON.stringify({PartitionKey:x.owner,RowKey:x.customer,Name:'Synthetic Portal customer',Culture:'en-NZ',Currency:'NZD',TimeZone:'Pacific/Auckland',Country:'NZ'})});
-          if(customer.status!==204 && customer.status!==201) return {grant:res.status,customer:customer.status};
-          const payload={tenant:x.app,billerID:x.owner,billeeID:x.customer,invoiceID:x.invoice,terms:'Synthetic test terms',paymentInstructions:'No payment requested',
-             invoiceItems:[{invoice:x.created,id:2,subject:x.marker+' second',description:'Synthetic second line',unitPriceCurrency:'NZD',unitPriceCents:1234,quantity:2,lineTotalCurrency:'NZD',lineTotalCents:2468},
-                           {invoice:x.created,id:1,subject:x.marker+' first',description:'Synthetic first line',unitPriceCurrency:'NZD',unitPriceCents:1000,quantity:1,lineTotalCurrency:'NZD',lineTotalCents:1000}],
-             notifyBillee:false};
-          const issued=await fetch(x.api+'/invoices',{method:'POST',headers:{...hdr,'Content-Type':'application/json'},cache:'no-store',redirect:'error',body:JSON.stringify(payload)});
-          return {grant:res.status,customer:customer.status,issued:issued.status}
-        }''',{'api':API,'table':TEST_TABLE,'app':APP,'owner':owner,'customer':customer,'invoice':invoice,'created':created.isoformat(),'marker':marker})
+        seed_active=True
+        try:
+            result=page.evaluate('''async x=>{
+              const token=localStorage.getItem('accessToken');
+              if(!token) throw new Error('Missing synthetic app token');
+              let part=token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'); const claims=JSON.parse(atob(part.padEnd(Math.ceil(part.length/4)*4,'=')));
+              const sid=claims['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/sid'] ?? claims.sid;
+              const group=claims['http://schemas.microsoft.com/ws/2008/06/identity/claims/groupsid'] ?? claims.groupsid;
+              if(!sid||!group||sid.toLowerCase()!==x.owner || group.toLowerCase()!==x.app) throw new Error('Unexpected synthetic owner/group');
+              const hdr={Authorization:'Bearer '+token};
+              const res=await fetch(x.api+'/rsas?type=1&resource=Billee&partition='+x.owner,{headers:hdr,cache:'no-store',redirect:'error'});
+              if(!res.ok) return {grant:res.status};
+              const grant=await res.json(), ctl=grant.control;
+              if(ctl.resource!=='Billee'||ctl.startPartitionKey!==x.owner||ctl.endPartitionKey!==x.owner||(ctl.permission&2)!==2) throw new Error('Unexpected fixture grant scope');
+              const billee=await fetch('https://'+x.table+'/Billee?'+grant.signature,{
+                method:'POST',redirect:'error',headers:{'Content-Type':'application/json','Accept':'application/json;odata=nometadata','x-ms-version':'2019-02-02','Prefer':'return-no-content'},
+                body:JSON.stringify({PartitionKey:x.owner,RowKey:x.billee,Name:'Synthetic Portal billee',Culture:'en-NZ',Currency:'NZD',TimeZone:'Pacific/Auckland',Country:'NZ'})});
+              if(billee.status!==204 && billee.status!==201) return {grant:res.status,billee:billee.status};
+              const payload={tenant:x.app,billerID:x.owner,billeeID:x.billee,invoiceID:x.invoice,terms:'Synthetic test terms',paymentInstructions:'No payment requested',
+                 invoiceItems:[{invoice:x.created,id:2,subject:x.marker+' second',description:'Synthetic second line',unitPriceCurrency:'NZD',unitPriceCents:1234,quantity:2,lineTotalCurrency:'NZD',lineTotalCents:2468},
+                               {invoice:x.created,id:1,subject:x.marker+' first',description:'Synthetic first line',unitPriceCurrency:'NZD',unitPriceCents:1000,quantity:1,lineTotalCurrency:'NZD',lineTotalCents:1000}],
+                 notifyBillee:false};
+              const issued=await fetch(x.api+'/invoices',{method:'POST',headers:{...hdr,'Content-Type':'application/json'},cache:'no-store',redirect:'error',body:JSON.stringify(payload)});
+              return {grant:res.status,billee:billee.status,issued:issued.status}
+            }''',{'api':API,'table':TEST_TABLE,'app':APP,'owner':owner,'billee':billee,'invoice':invoice,'created':created.isoformat(),'marker':marker})
+        finally:
+            seed_active=False
         print(json.dumps({'fixture':result}),flush=True)
-        assert result.get('issued')==200
-        detail=API+'/'+owner+'/invoices/'+str(invoice)+'/items'
+        assert result.get('issued')==200 and seed_requests=={'grant':1,'table':1} and not bad
+        detail=API+'/invoices/get'
         responses=[]; saves=[]
         def response_seen(r):
-            if r.url==detail and r.request.method=='GET': responses.append(r.status)
+            if r.url==detail and r.request.method=='POST':
+                responses.append({'status':r.status,'own':owned_application_query(r,owner,invoice)})
             if endpoint(r,INVOICE,'/invoices') and r.request.method=='POST':
                 b=json.loads(r.request.post_data)
-                saves.append({'status':r.status,'own':b['billerID']==owner and b['invoiceID']==invoice and b['billeeID']==customer,
+                saves.append({'status':r.status,'own':b['billerID']==owner and b['invoiceID']==invoice and b['billeeID']==billee,
                               'noNotification':b['notifyBillee'] is False,'ids':[i['id'] for i in b['invoiceItems']],
                               'quantities':[i['quantity'] for i in b['invoiceItems']]})
         page.on('response',response_seen)
@@ -113,7 +136,7 @@ def main():
         # numeric value, not by positional assumptions; the first quantity is 1.
         expected=page.locator('fluent-number-field')
         fields=expected.evaluate_all("es=>es.map(e=>({value:e.value,child:e.shadowRoot?.querySelector('input')?.value}))")
-        print(json.dumps({'detailGetStatuses':responses,'numberFieldCount':len(fields),'fixtureTotalsVisible': '34.68' in page.locator('body').inner_text()}),flush=True)
+        print(json.dumps({'ownedDetailStatuses':responses,'numberFieldCount':len(fields),'fixtureTotalsVisible': '34.68' in page.locator('body').inner_text()}),flush=True)
         # Shadow input properties can differ from rendered attributes. Use exact
         # synthetic values after confirming the numeric field metadata.
         index=next(i for i,f in enumerate(fields) if f['value']=='1' or f['child']=='1')
@@ -124,18 +147,22 @@ def main():
         assert saves==[{'status':200,'own':True,'noNotification':True,'ids':[1,2],'quantities':[3,2]}]
         page.goto(origin_url+'/invoices/'+str(invoice),timeout=120000)
         page.get_by_role('button',name='Save Invoice').wait_for(timeout=90000)
-        readback=page.evaluate('''async url=>{
-            const r=await fetch(url,{headers:{Authorization:'Bearer '+localStorage.getItem('accessToken')},cache:'no-store',redirect:'error'});
+        readback=page.evaluate('''async x=>{
+            const r=await fetch(x.url,{method:'POST',headers:{Authorization:'Bearer '+localStorage.getItem('accessToken'),'Content-Type':'application/json'},
+                body:JSON.stringify({invoiceId:x.invoice}),cache:'no-store',redirect:'error'});
             if(!r.ok)return {status:r.status};
-            const lines=await r.json();
-            return {status:r.status,ids:lines.map(x=>x.id),quantities:lines.map(x=>x.quantity),totals:lines.map(x=>x.lineTotalCents)};
-        }''',detail)
+            const value=await r.json(), d=value.details;
+            if(d.summary.invoiceId!==x.invoice || d.summary.billeeId.toLowerCase()!==x.billee || d.lineStatus!=='Verified')
+                throw new Error('Owned detail identity or lines did not verify');
+            const lines=d.lines;
+            return {status:r.status,ids:lines.map(x=>x.lineId),quantities:lines.map(x=>x.quantity),totals:lines.map(x=>x.lineTotalCents)};
+        }''',{'url':detail,'invoice':invoice,'billee':billee})
         assert readback=={'status':200,'ids':[1,2],'quantities':[3,2],'totals':[3000,2468]}
         assert '54.68' in page.locator('body').inner_text()
-        assert responses.count(200)>=2 and not bad
+        assert len(responses)>=2 and all(r=={'status':200,'own':True} for r in responses) and not bad
         health=page.evaluate('''async api=>{const r=await fetch(api+'/health',{cache:'no-store',redirect:'error'});return await r.json()}''',API)
         assert health['status']=='ready' and health['commit']==expected_server
-        print(json.dumps({'browser':browser.version,'detailGetStatuses':responses,'saves':saves,'readback':readback,'exactHealthReady':True}),flush=True)
+        print(json.dumps({'browser':browser.version,'ownedDetailStatuses':responses,'saves':saves,'readback':readback,'separateSyntheticSeedRequests':seed_requests,'noRuntimeDirectStorage':True,'exactHealthReady':True}),flush=True)
         context.close(); browser.close()
 
 if __name__=='__main__':

@@ -2,14 +2,82 @@
 
 Tracks [Portal #1](https://github.com/niobium-nz/Niobium.Invoicing.Portal/issues/1). The owner confirmed the Portal is not deployed and runs only in a local development environment, so the acceptance target is an actual locally served Release browser artifact against matching deployed TEST services. No static hosting or production exchange registration is required. This does not configure PROD or claim a prior public WASM deployment existed.
 
-## Released dependencies and artifact
+## Current owned application access (Portal #5 / Invoicing #167)
+
+The current Portal branch removes all direct browser Table repositories and SAS
+requests. It uses the same existing application bearer and server-owned
+`POST /billees/query`, `POST /invoices/query`, `POST /invoices/get` and
+Billee lookup, while preserving the ordinary server invoice issue path.
+The server derives the biller and management group; the Portal never selects a
+storage partition. Current package pins are the published Invoicing Contracts
+2.0.136 and framework .160/.164 families, with signed shared Channel.Identity,
+Channel.Identity.Blazor and Channel.Blazor.Fluent .174 (Channel.Blazor .174
+transitively), with exact regenerated public NuGet
+locks. Earlier package graphs and direct Table/SAS receipts below are historical,
+not acceptance requirements for the current runtime.
+
+The local invoice editor keeps the never-submitted invoice metadata and lines as
+one same-owner draft across an ordinary component remount. An explicit new
+Billee selection replaces that never-submitted draft only while its card,
+list page, account and original route are still current. Leaving the directory
+invalidates the selection during pending Billee or Profile reads before any
+local draft replacement or navigation. Same-account route
+changes retire older editor callbacks; a prior in-flight successful server
+operation cannot navigate or overwrite the newer editor. Before dispatching a
+new draft the session marks its submission as unresolved. An unconfirmed
+response cannot reopen the local draft as an empty or automatic editable retry:
+the editor must read the exact record from the server. A verified owned
+server result replaces the local state; a current lookup returning not found
+offers explicit local discard/reconciliation, never an automatic reissue.
+Changing owner/group discards the entire local draft.
+
+Normal **Portal checks** on a reviewed PR use immutable locked restore and serve
+the actual Release artifact locally with intercepted synthetic network. The
+invoice fixture exercises nonempty owned invoice paging/selection, verified
+historical and editable lines, same-owner held read and save navigation,
+held Billee and Profile selection after leaving the directory,
+same-owner draft line preservation, an unconfirmed new-draft response and
+fresh-lookup/discard, plus account transitions. Its fixture rejects direct
+Table/SAS traffic; writes are only intercepted synthetic test responses.
+The earlier exact corrected candidate exposed the shared named Platform API
+retry policy replaying an unsafe POST on a synthetic lost response. This is
+tracked in [Niobium #52](https://github.com/niobium-nz/Niobium/issues/52); the
+Portal now adopts the verified signed shared .174 non-retrying unsafe-method
+transport; the prior exact candidate `54d89c5b` passed the intercepted uncertain
+submit fixture with five total synthetic writes and no replay. The current
+candidate's expanded browser cases must pass independently. A date rendering issue
+also surfaced because a locale was passed to a currency-code lookup; the
+editor now validates the locale and shows a busy state during submission.
+A resilience rejection is a status-less transport failure, not evidence of
+404 or noncommit.
+
+Use the documented independent current-head code/security review, required
+green checks and genuine 5he11 formal approval before merge. This is local
+development and no Portal deployment is intended.
+
+The optional real TEST helper `tests/browser/verify_test_portal.py` observes
+actual synthetic registration, exact owned POST query authorization and cache
+renewal; it rejects any runtime Table/SAS request. The existing separately
+scoped `verify_test_scoped_items.py` helper retains one explicit synthetic
+Billee Table POST/SAS seed before the normal browser verification, only while
+its exact fixture setup is active. After seeding it rejects direct Table/SAS
+traffic and verifies owned `POST /invoices/get`, the expected synthetic
+ordinary edit and server-owned logical readback. That temporary fixture seed is
+not normal Portal behavior and does not justify retaining or granting new
+browser privileges. The private synthetic fixture receipt now uses Billee
+terminology. Executing these live TEST helpers requires the applicable exact
+synthetic scope and accepted deployed TEST baseline; their updated source
+does not claim a fresh actual run, real data changes, new roles, deployment
+or manual user acceptance.
+
+## Historical released dependencies and artifact (pre-owned-query Portal)
 
 - Shared authentication framework PR [#22](https://github.com/niobium-nz/Niobium/pull/22), merged commit `0faf0b83fa3bdb4c96c41d90143189fc93875cd3`. [Publish run 51443227425](https://github.com/niobium-nz/Niobium/actions/runs/51443227425) published `5.0.120`.
 - The final Portal source with public package pins/lockfiles: `b9f142f96626e0c9c791c553d18f393ceac8b1de`. Six directly referenced affected packages were pinned to 5.0.120 (`Niobium.Identity`, `Niobium.Channel.Identity`, `Niobium.Channel.Identity.Blazor`, `Niobium.Channel.Blazor.Fluent`, `Niobium.Channel.Profile`, `Niobium.Database.StorageTable`). `Niobium.Channel.Blazor` and `Niobium.Profile` resolved at 5.0.120 transitively. Unchanged Channel, Finance and Messaging remain 5.0.0 and Invoicing.Contracts is 2.0.113. The legacy private Billing.Abstractions dependency is no longer required because Contracts contains InvoiceCycle.
 - Downloaded actual eight packages from public NuGet. All eight nuspec repository commits equal exact merged framework commit above, all have repository signatures, and `dotnet nuget verify --all` exited 0. Public-only lock refresh and independent `--locked-mode` restore passed, with no candidate/private package sources or prerelease versions in the graph. Local configuration/return-navigation regression checks passed.
 - Release publish succeeded using SDK 10.0.405, Chrome 155.0.8059.85. Local publish `wwwroot` has 952 files, 90,607,886 total bytes including compressed/uncompressed representations; `_framework/*.br` totals 12,544,274 bytes (not a measured wire payload). Sorted SHA256-file-manifest hash `db74beb4689bf0ef660e0a984dfb58fde5477305ab430e72bd9fb51b61071c6c`. The browser tests used 127.0.0.1 to exercise the compressed loader against this artifact.
 
-## Real TEST browser evidence
+## Historical real TEST browser evidence (direct Table version)
 
 Deployed Invoicing TEST `/health` reported `ready`, exact commit `cd1c1cf452339a8ab470c0af544301ae4c9053cd` immediately before and after browser checks. Registered TEST app and public client/resource match the README configuration; Identity TEST and Invoicing TEST are selected, never production. Two generated synthetic `ivc-…@test.invalid` accounts were checked independently. The approved reader used only the exact fresh TEST Login row, checked absent first, then validated fresh challenge and single-use consumption; neither addresses nor codes nor credentials were logged.
 
@@ -28,24 +96,24 @@ Remembered journey: four application POST exchanges with statuses 400, 200, 200,
 
 Observed assertion expiration preceded the renewed access-token expiration by 25,212 seconds. Real renewal was exercised with a still-valid remembered assertion by deleting only the saved application token. Actual elapsed server-side expiry was not simulated as a real server timeout; if both expire, fresh authentication is required. This verification did not alter server token lifetimes.
 
-## Controlled offline browser proof
+## Historical controlled offline browser proof (direct Table version)
 
 The actual Release browser fixture intercepted every external request. An old unscoped cache was seeded with three dummy token/SAS entries; the Portal's startup migration cleared them before shared authentication. It then exercised shared email authentication, enrollment, protected resource reads and controlled browser clock advancement past a fixture access-token expiry while its assertion remained valid. Three POST application exchanges (the registration-required 400 is expected), two SAS fixture responses, two fixture table reads, protected Billees view before and after expiry; no external service calls. Same-context remembered cache was preserved. This is explicit local simulated expiry evidence separate from the real TEST browser checks; no previously hosted old artifact existed.
 
-## Verified compatibility fixes
+## Historical verified compatibility fixes
 
 - Standalone .NET 10 WebAssembly `loadBootResource` is a top-level option; the old nested `webAssembly` option silently ignored the custom compressed loader. Actual local browser verified the corrected compressed and standard loading, with no failed assets or runtime errors. Removed redundant relative CSS import that returned a 404.
 - .NET 10 WASM DI rejected the existing open `IRepository<>` mapping to `CloudTableRepository<>` because the implementation's new() generic constraint differs from the unconstrained interface. Trimmed and untrimmed probes demonstrated the failure. Portal keeps the same shared table client factory and repository implementation, configuring only the three closed types the app uses (Billee, Invoice, InvoiceItem). Closed CLR activation supports DTO required members filled during deserialization. No alternative repository or runtime validation bypass. Untrimmed metadata retained for the reflection-heavy channel/Fluent/table code.
 - Legacy unscoped local browser credential keys can refer to former hardcoded PROD settings even on the same local origin. Before shared auth restoration, Portal binds these three keys to the selected public application/resource/client/issuer/audience context and clears them only if the context is absent/changed. Same-context remembered restoration remains the shared client responsibility.
 - The shared Blazor event subscriber and authentication-state provider had separate transient instances; the routed page could remain blank even after successful exchange. The framework's single shared provider/event instance fixed this, preserving the in-memory nonremembered session without a full page reload.
 
-No live billee or invoice transaction, real email, production permission/configuration, public Portal deployment or new hosting occurred. The dedicated permanent TEST Login reader grant was owner-authorized and scope-limited to the existing TEST Login table only. Normal backend migration to the shared token handler remains [Invoicing #109](https://github.com/niobium-nz/Niobium.Invoicing/issues/109). Rerun this exact Portal version against its deployed TEST candidate before backend cutover.
+No live billee or invoice transaction, real email, production permission/configuration, public Portal deployment or new hosting occurred. The dedicated permanent TEST Login reader grant was owner-authorized and scope-limited to the existing TEST Login table only. Normal backend migration to the shared token handler remains [Invoicing #109](https://github.com/niobium-nz/Niobium.Invoicing/issues/109). This is the historical pre-owned-query receipt. Use the current owned application checks above for subsequent verification.
 
-## Shared Identity typed challenge adoption
+## Historical shared Identity typed challenge adoption
 
 Portal [#4](https://github.com/niobium-nz/Niobium.Invoicing.Portal/issues/4) tracks the shared typed challenge and canonical outcome adoption. The exact known framework [#38 candidate](https://github.com/niobium-nz/Niobium/pull/38) at `8bd68dfa0188e6439dbff6e4cb67fc0e61de2b36` provides the DI-owned `IIdentityChallengeClient<string,EmailChallengeResponse,VerifiedEmailCredential>`, `IVerifiedIdentityAuthenticator.CompleteLoginAsync`, `LoginResult.Error` and normalized `StatusCode`. Portal uses those APIs without a local assertion client, new middleware or manual service-provider registration. The same existing configured app, origin, exchange resource/client, browser no-redirect/no-store, registration path and cache-context boundary remain. Both legacy 400 invalid_grant and opt-in RFC invalid_request with invalid_subject_token normalize to Unauthorized, while a plain invalid_request or transient service failure can retry the still-held assertion. RegistrationRequired and client/target denial retain their distinct previously observed UI behavior. The external MCP OAuth code/refresh protocol is not changed.
 
-The initial source candidate intentionally retained old package pins and locks until the signed framework #38 release became available. The separate framework #40 graph release was not proof that #38 was available. The signed package graph and successful lock regeneration below now prove the appropriate adoption pins. The optional `refresh_lockfiles=true` manual **Portal checks** run regenerates the three lockfiles from those exact selected source pins, verifies locked restore and all browser tests, and makes only those lockfiles available in a commit-specific artifact. Commit the generated lockfiles to that same branch, then rerun the default locked-mode proof; normal push and PR checks never silently update dependencies. The existing credential-free [Portal checks](../.github/workflows/portal-check.yml) workflow serves a local Release Portal and runs all existing settings, offline expiry/invoice and new `verify_offline_exchange_errors.py` browser cases in the same isolated hosted runner. Dispatch it on the exact updated branch before a normal direct `main` push; the workflow now also runs automatically on future direct main pushes. Local developer setup is not needed for these synthetic checks. This new scenario checks the two invalid-subject wire forms, invalid client/target, distinct ordinary invalid_request, transient retry and subsequent registration-required response with intercepted synthetic traffic, no registration or cached credentials. Then independently verify actual TEST email challenge/sign-in/registration/renewal using approved synthetic fixtures, before any optional RFC-invalid-subject server flag. Never enable a new Portal deployment, real email, real data or grant mutation from this source-only checkpoint. The synthetic browser proof below does not claim real TEST or PROD acceptance.
+The initial source candidate intentionally retained old package pins and locks until the signed framework #38 release became available. The separate framework #40 graph release was not proof that #38 was available. The signed package graph and successful lock regeneration below now prove the appropriate adoption pins. The optional `refresh_lockfiles=true` manual **Portal checks** run regenerates the three lockfiles from those exact selected source pins, verifies locked restore and all browser tests, and makes only those lockfiles available in a commit-specific artifact. Commit the generated lockfiles to that same branch, then rerun the default locked-mode proof; normal push and PR checks never silently update dependencies. The existing credential-free [Portal checks](../.github/workflows/portal-check.yml) workflow serves a local Release Portal and runs all existing settings, offline expiry/invoice and new `verify_offline_exchange_errors.py` browser cases in the same isolated hosted runner. Use the current reviewed-PR process and exact locked-mode proof before merge; the historical direct-main approach has been superseded. Local developer setup is not needed for these synthetic checks. This new scenario checks the two invalid-subject wire forms, invalid client/target, distinct ordinary invalid_request, transient retry and subsequent registration-required response with intercepted synthetic traffic, no registration or cached credentials. Then independently verify actual TEST email challenge/sign-in/registration/renewal using approved synthetic fixtures, before any optional RFC-invalid-subject server flag. Never enable a new Portal deployment, real email, real data or grant mutation from this source-only checkpoint. The synthetic browser proof below does not claim real TEST or PROD acceptance.
 
 ### Official package availability
 
@@ -53,4 +121,4 @@ The shared framework [merged release source](https://github.com/niobium-nz/Niobi
 
 ### Hosted locked dependency evidence
 
-[Portal checks 51800047801](https://github.com/niobium-nz/Niobium.Invoicing.Portal/actions/runs/51800047801) used the exact signed-pin source `d9240d8844dbd90141796b283abfbd8b9b4d0330`, regenerated packages.lock.json for all three projects, verified locked restore, built/published Release locally, and ran all existing synthetic settings, expiry and invoice-item cases plus all six new exchange-error browser cases successfully. The exact lockfile ZIP artifact `17852984694`, SHA-256 `aed2b7d396674ab1045dc8249c948792e8ede1c9af3a1caf69d4562696a7095a`, was downloaded and archive integrity and exact three paths verified. The resolved graph includes the six direct Identity-related 5.0.142 packages, Channel/Helper/Abstractions/Messaging and executable/UI Finance 5.0.139; unchanged Contracts 2.0.113 still declares Finance 5.0.0 for the non-executable Core project, while the Release browser application's graph resolves 5.0.139. Commit these actual generated lockfile bytes, then rerun the same workflow with default locked mode and no regeneration. No live Identity/TEST or PROD acceptance is implied by these intercepted synthetic cases.
+[Portal checks 51800047801](https://github.com/niobium-nz/Niobium.Invoicing.Portal/actions/runs/51800047801) used the exact signed-pin source `d9240d8844dbd90141796b283abfbd8b9b4d0330`, regenerated packages.lock.json for all three projects, verified locked restore, built/published Release locally, and ran all existing synthetic settings, expiry and invoice-item cases plus all six new exchange-error browser cases successfully. The exact lockfile ZIP artifact `17852984694`, SHA-256 `aed2b7d396674ab1045dc8249c948792e8ede1c9af3a1caf69d4562696a7095a`, was downloaded and archive integrity and exact three paths verified. The resolved graph includes the six direct Identity-related 5.0.142 packages, Channel/Helper/Abstractions/Messaging and executable/UI Finance 5.0.139; unchanged Contracts 2.0.113 still declares Finance 5.0.0 for the non-executable Core project, while the Release browser application's graph resolves 5.0.139. That historical lock-refresh proof is distinct from the current owned-query lock graph and normal reviewed PR checks. No live Identity/TEST or PROD acceptance is implied by these intercepted synthetic cases.

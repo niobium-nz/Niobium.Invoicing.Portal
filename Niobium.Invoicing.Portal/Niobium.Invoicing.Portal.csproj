@@ -3,7 +3,7 @@
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
-    <!-- StorageTable and channel viewmodels use runtime generic activation/reflection.
+    <!-- The existing shared channel viewmodels use runtime reflection.
          A trimmed publish fails at startup; preserve metadata until upstream trim compatibility exists. -->
     <PublishTrimmed>false</PublishTrimmed>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -17,8 +17,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Niobium.Channel.Blazor.Fluent" Version="5.0.142" />
-    <PackageReference Include="Niobium.Channel.Identity.Blazor" Version="5.0.142" />
+    <PackageReference Include="Niobium.Channel.Blazor.Fluent" Version="5.0.174" />
+    <PackageReference Include="Niobium.Channel.Identity.Blazor" Version="5.0.174" />
     <ProjectReference Include="..\Niobium.Invoicing.Core\Niobium.Invoicing.Core.csproj" />
     <ProjectReference Include="..\Niobium.Invoicing.UI\Niobium.Invoicing.UI.csproj" />
   </ItemGroup>

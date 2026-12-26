@@ -1,7 +1,35 @@
-﻿@layout MainLayout
+@layout MainLayout
 @page "/billees"
 @inject BilleeListViewModel ViewModel
+@implements IDisposable
 
 <PageTitle>Billees</PageTitle>
 <h1>Billees</h1>
-<CardDisplayView Data="ViewModel" />
+
+@if (ViewModel.ErrorMessage != null)
+{
+    <p role="alert">@ViewModel.ErrorMessage</p>
+    <button disabled="@ViewModel.IsBusy" @onclick="ReloadAsync">Reload</button>
+}
+<CardDisplayView @key="ViewModel.Revision" Data="ViewModel" />
+@if (ViewModel.HasMore)
+{
+    <button disabled="@ViewModel.IsBusy" @onclick="NextAsync">Load more</button>
+}
+
+@code {
+    protected override void OnInitialized() => ViewModel.RefreshRequested += Changed;
+    private bool disposed;
+    private void Changed(object? sender, EventArgs e)
+    {
+        if (!disposed) _ = InvokeAsync(StateHasChanged);
+    }
+    private Task ReloadAsync() => ViewModel.RefreshAsync();
+    private Task NextAsync() => ViewModel.LoadMoreAsync();
+    public void Dispose()
+    {
+        disposed = true;
+        ViewModel.RefreshRequested -= Changed;
+        ViewModel.Deactivate();
+    }
+}

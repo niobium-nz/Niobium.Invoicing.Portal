@@ -5,7 +5,7 @@ using System.Globalization;
 
 namespace Niobium.Invoicing.UI
 {
-    public class InvoiceItemViewModel(InvoiceItem item, string culture) : BaseViewModel
+    public class InvoiceItemViewModel(InvoiceItem item, string culture, bool readOnly = false) : BaseViewModel
     {
         public InvoiceItem Entity => item;
 
@@ -41,10 +41,10 @@ namespace Niobium.Invoicing.UI
 
         [Display(Name = "Line Total")]
         [EditMode(Control = PropertyControl.Label)]
-        public string LineTotal => Entity.ToDisplayLineTotal();
+        public string LineTotal => readOnly ? Currency.Parse(Entity.LineTotalCurrency).ToDisplayLocal(Entity.LineTotalCents) : Entity.ToDisplayLineTotal();
 
         public override bool IsBusy => false;
 
-        public CultureInfo Culture => Currency.GetCulture(culture);
+        public CultureInfo Culture => CultureInfo.GetCultureInfo(culture);
     }
 }

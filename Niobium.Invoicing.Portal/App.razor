@@ -1,16 +1,82 @@
-﻿<CascadingAuthenticationState>
-    <Router AppAssembly="@typeof(App).Assembly">
-        <Found Context="routeData">
-            <AuthorizeRouteView RouteData="@routeData">
-                <NotAuthorized>
-                    <RedirectToLogin />
-                </NotAuthorized>
-            </AuthorizeRouteView>
-            <FocusOnNavigate RouteData="@routeData" Selector="h1" />
-        </Found>
-        <NotFound>
-            <PageTitle>Not found</PageTitle>
-            <p role="alert">Sorry, there's nothing at this address.</p>
-        </NotFound>
-    </Router>
-</CascadingAuthenticationState>
+@using Niobium.Invoicing
+@inject AuthenticationStateProvider SharedAuthentication
+@inject PortalInvoiceSession InvoiceSession
+@implements IDisposable
+
+@if (!ready)
+{
+    <p role="status">Checking sign-in…</p>
+}
+else
+{
+    <CascadingAuthenticationState>
+        <Router AppAssembly="@typeof(App).Assembly">
+            <Found Context="routeData">
+                <AuthorizeRouteView @key="InvoiceSession.AccountRevision" RouteData="@routeData">
+                    <NotAuthorized>
+                        <RedirectToLogin />
+                    </NotAuthorized>
+                </AuthorizeRouteView>
+                <FocusOnNavigate RouteData="@routeData" Selector="h1" />
+            </Found>
+            <NotFound>
+                <PageTitle>Not found</PageTitle>
+                <p role="alert">Sorry, there's nothing at this address.</p>
+            </NotFound>
+        </Router>
+    </CascadingAuthenticationState>
+}
+
+@code {
+    private bool ready, disposed;
+    private long stateTicket;
+
+    protected override async Task OnInitializedAsync()
+    {
+        SharedAuthentication.AuthenticationStateChanged += Changed;
+        long ticket = Interlocked.Increment(ref stateTicket);
+        await ApplyAsync(SharedAuthentication.GetAuthenticationStateAsync(), ticket);
+    }
+
+    private void Changed(Task<AuthenticationState> state)
+    {
+        long ticket = Interlocked.Increment(ref stateTicket);
+        _ = InvokeAsync(() => ApplyAsync(state, ticket));
+    }
+
+    private async Task ApplyAsync(Task<AuthenticationState> state, long ticket)
+    {
+        if (disposed || ticket != Volatile.Read(ref stateTicket)) return;
+        if (ready && !state.IsCompletedSuccessfully)
+        {
+            // Do not display a prior owner's cards while identity is unresolved.
+            ready = false;
+            StateHasChanged();
+        }
+
+        PortalAccount? account = null;
+        try
+        {
+            account = PortalAccount.FromPrincipal((await state).User);
+        }
+        catch
+        {
+            // An unconfirmed identity never admits an owned view or draft.
+        }
+
+        if (disposed || ticket != Volatile.Read(ref stateTicket)) return;
+        bool changed = InvoiceSession.ObserveAccount(account);
+        if (!ready || changed)
+        {
+            ready = true;
+            StateHasChanged();
+        }
+    }
+
+    public void Dispose()
+    {
+        disposed = true;
+        SharedAuthentication.AuthenticationStateChanged -= Changed;
+        Interlocked.Increment(ref stateTicket);
+    }
+}
