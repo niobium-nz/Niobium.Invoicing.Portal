@@ -1,6 +1,7 @@
 ﻿@layout MainLayout
 @page "/invoices/{InvoiceID}"
 @using Niobium.Invoicing.UI
+@implements IDisposable
 
 <PageTitle>Invoice</PageTitle>
 
@@ -19,7 +20,14 @@ else if (ViewModel.CanEdit)
 }
 else
 {
-    <p>This invoice is outside the 30-minute editing window.</p>
+    @if (!ViewModel.WithinEditingWindow)
+    {
+        <p>This invoice is outside the 30-minute editing window.</p>
+    }
+    else
+    {
+        <p>This invoice is read-only.</p>
+    }
     <dl>
         <dt>Payment Instructions</dt><dd>@ViewModel.PaymentInstructions</dd>
         <dt>Terms and conditions</dt><dd>@ViewModel.Terms</dd>
@@ -48,7 +56,10 @@ else
     [Inject]
     public required InvoiceEditViewModel ViewModel { get; set; }
 
-    protected override async Task OnInitializedAsync() 
+    protected override void OnInitialized() => ViewModel.RefreshRequested += Changed;
+    private void Changed(object? sender, EventArgs e) => _ = InvokeAsync(StateHasChanged);
+
+    protected override async Task OnParametersSetAsync()
     {
         if (string.IsNullOrWhiteSpace(InvoiceID) || !long.TryParse(InvoiceID, out var id))
         {
@@ -57,4 +68,6 @@ else
 
         await ViewModel.InitializeAsync(id);
     }
+
+    public void Dispose() => ViewModel.RefreshRequested -= Changed;
 }

@@ -1,52 +1,40 @@
-﻿using Niobium;
 using Niobium.Channel;
 using Niobium.Finance;
+using Niobium.Identity;
+using Niobium.Invoicing.Browsing;
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 
-namespace Niobium.Invoicing.UI
+namespace Niobium.Invoicing.UI;
+
+public sealed class InvoiceViewModel(InvoiceApplicationCard card, PortalAccount account,
+    IAuthenticator authenticator, INavigator navigator, Action<string> reportError) : BaseViewModel
 {
-    public class InvoiceViewModel(ILoadingStateService loadingStateService)
-        : DomainViewModel<InvoiceDomain, Invoice>(loadingStateService)
+    public override bool IsBusy => false;
+    public string Key => card.Summary.InvoiceId.ToString(CultureInfo.InvariantCulture);
+
+    [Display(Name = "Invoice Number")]
+    public long InvoiceNumber => card.Summary.InvoiceId;
+    [Display(Name = "Issue Date")]
+    public string Created => card.Summary.IssuedAt.ToDisplayLocalShortDate(TimeZoneInfo.FindSystemTimeZoneById(card.TimeZone));
+    [Display(Name = "Tax")]
+    public string TaxTotal => card.TaxCurrency.ToDisplayLocal(card.Summary.TaxCents);
+    [Display(Name = "Grand Total")]
+    public string GrandTotal => card.Summary.Currency.ToDisplayLocal(card.Summary.GrandTotalCents);
+    public CultureInfo Culture => Currency.GetCulture(card.Culture);
+
+    [Display(Name = "View Invoice")]
+    public async Task ViewAsync()
     {
-        [Display(Name = "Invoice Number")]
-        public long? InvoiceNumber => Entity?.GetID() ?? null;
-
-        [Display(Name = "Issue Date")]
-        public string? Created
+        try
         {
-            get
-            {
-                if (Entity == null)
-                {
-                    return null;
-                }
-
-                TimeZoneInfo tz = TimeZoneInfo.FindSystemTimeZoneById(Entity.TimeZone);
-                return Entity.Created.ToDisplayLocalShortDate(tz);
-            }
+            if (await PortalAccount.ReadAsync(authenticator) != account)
+                throw new ApplicationException(InternalError.AuthenticationRequired);
+            await navigator.NavigateToAsync("/invoices/" + Key);
         }
-
-        [Display(Name = "Tax")]
-        public string TaxTotal
+        catch (ApplicationException)
         {
-            get
-            {
-                Amount amount = Entity == null ? default : new Amount(Entity.TaxCents, Entity.TaxCurrency);
-                return amount.Currency.ToDisplayLocal(amount.Cents);
-            }
+            reportError("The current account changed. Reload the invoice list.");
         }
-
-        [Display(Name = "Grand Total")]
-        public string GrandTotal
-        {
-            get
-            {
-                Amount amount = Entity == null ? default : new Amount(Entity.GrandTotalCents, Entity.GrandTotalCurrency);
-                return amount.Currency.ToDisplayLocal(amount.Cents);
-            }
-        }
-
-        public CultureInfo? Culture => Entity == null ? null : Currency.GetCulture(Entity.Culture);
     }
 }

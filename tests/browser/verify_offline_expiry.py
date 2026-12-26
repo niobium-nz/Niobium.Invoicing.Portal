@@ -25,7 +25,7 @@ def jwt(audience, issuer, expiry, access=False):
     def enc(value): return base64.urlsafe_b64encode(json.dumps(value, separators=(',', ':')).encode()).decode().rstrip('=')
     payload = dict(CLAIMS, aud=audience, iss=issuer, exp=expiry, iat=NOW-10, nbf=NOW-10)
     if access:
-        payload['NB-1://fixture.invalid/Billee/'+SID] = 'QUERY'
+        payload['NB-1://fixture.invalid/Billee/'+SID] = 'QUERY' # legacy grant deliberately ignored
         payload['NB-1://fixture.invalid/Invoice/'+SID] = 'QUERY'
     # Deliberately non-cryptographic synthetic token; only the isolated fixture sees it.
     return enc({'alg':'HS256','typ':'JWT'}) + '.' + enc(payload) + '.fixture'
@@ -33,7 +33,7 @@ def jwt(audience, issuer, expiry, access=False):
 
 def main():
     origin = urlsplit(sys.argv[1]); assert origin.hostname == '127.0.0.1'
-    state = {'exchange': 0, 'resource': 0, 'tables': 0, 'bad': [], 'registered': False}
+    state = {'exchange': 0, 'queries': 0, 'bad': [], 'registered': False}
     headers = {'access-control-allow-origin': '*', 'access-control-allow-headers': '*',
                'access-control-allow-methods': 'GET, POST, OPTIONS',
                'access-control-expose-headers': 'Authorization', 'cache-control': 'no-store'}
@@ -61,11 +61,12 @@ def main():
                 'issued_token_type':'urn:ietf:params:oauth:token-type:access_token','token_type':'Bearer','expires_in':max(1,expiry-NOW)}); return
         if u.hostname == INVOICE and u.path == '/biller/registration' and r.method == 'POST':
             state['registered']=True; route.fulfill(status=201,headers=headers,json={}); return
-        if u.hostname == INVOICE and u.path == '/rsas' and r.method == 'GET':
-            state['resource'] += 1
-            route.fulfill(status=200,headers=headers,json={'signature':'sv=2023-08-03&sig=fixture','control':{'permission':1,'resource':'Billee'},'expiry':NOW+3600}); return
-        if u.hostname == 'fixture.invalid' and r.method == 'GET':
-            state['tables'] += 1; route.fulfill(status=200,headers=headers,json={'value':[]}); return
+        if u.hostname == INVOICE and u.path in ('/billees/query','/invoices/query') and r.method == 'POST':
+            if not r.headers.get('authorization','').startswith('Bearer '):
+                state['bad'].append('missing application bearer'); route.abort(); return
+            state['queries'] += 1
+            body = {'billees': [], 'nextCursor': None} if u.path == '/billees/query' else {'invoices': [], 'continuation': None}
+            route.fulfill(status=200,headers=headers,json=body); return
         state['bad'].append(r.method+':'+(u.hostname or 'unknown')+u.path.split('?')[0]); route.abort()
     with sync_playwright() as p:
         browser=p.chromium.launch(channel=os.environ.get('PLAYWRIGHT_CHANNEL', 'chrome'),headless=True)
@@ -83,7 +84,7 @@ def main():
         except Exception:
             print(json.dumps({'state':state,'body':page.locator('body').inner_text()[:500]}),flush=True); raise
         page.wait_for_timeout(1000)
-        assert state['registered'] and state['exchange']==2 and state['resource']>0 and state['tables']>0
+        assert state['registered'] and state['exchange']==2 and state['queries']>0
         page.clock.install(time=datetime.fromtimestamp(NOW+400,tz=timezone.utc))
         before=state['exchange']; page.reload(timeout=120000)
         try: page.get_by_role('heading',name='Billees').wait_for(timeout=15000)
@@ -97,7 +98,7 @@ def main():
         page.wait_for_url('**/billees',timeout=15000)
         page.get_by_role('heading',name='Billees').wait_for(timeout=15000)
         assert not state['bad']
-        print(json.dumps({'application':'offline-only','expiryRenewal':True,'exchangeRequests':state['exchange'],'resourceRequests':state['resource'],'tableRequests':state['tables']}))
+        print(json.dumps({'application':'offline-only','expiryRenewal':True,'exchangeRequests':state['exchange'],'ownedApplicationQueries':state['queries']}))
         context.close(); browser.close()
 
 if __name__=='__main__': main()

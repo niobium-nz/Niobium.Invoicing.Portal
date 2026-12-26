@@ -1,11 +1,18 @@
-﻿using Niobium;
 using Niobium.Channel;
-using Niobium.Channel.Identity;
 using Niobium.Identity;
+using Niobium.Invoicing.Browsing;
 
-namespace Niobium.Invoicing.UI
+namespace Niobium.Invoicing.UI;
+
+public sealed class InvoiceListViewModel(IAuthenticator authenticator, IInvoicingPlatformService service,
+    INavigator navigator) : OwnedApplicationListViewModel<InvoiceViewModel>(authenticator)
 {
-    public class InvoiceListViewModel(IAuthenticator authenticator, ILoadingStateService loadingStateService, ICommand<LoadCommandParameter, LoadCommandResult<InvoiceDomain>> loadCommand, ObjectFactory<InvoiceViewModel> viewModelFactory) : UserPartitionedListViewModel<InvoiceViewModel, InvoiceDomain, Invoice>(authenticator, loadingStateService, loadCommand, viewModelFactory)
+    protected override async Task<(IReadOnlyList<InvoiceViewModel> Cards, string? Continuation)> GetPageAsync(
+        PortalAccount current, string? cursor, CancellationToken cancellationToken)
     {
+        InvoiceApplicationPage page = await service.ListInvoicesAsync(cursor, cancellationToken);
+        return ([.. page.Invoices.Select(card => new InvoiceViewModel(card, current, authenticator, navigator, ReportError))], page.Continuation);
     }
+
+    protected override string KeyOf(InvoiceViewModel card) => card.Key;
 }

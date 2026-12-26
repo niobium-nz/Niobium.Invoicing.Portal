@@ -1,17 +1,20 @@
 ﻿using Niobium.Channel;
 using Niobium.Finance;
 using Niobium.Identity;
+using Niobium.Invoicing.Browsing;
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 
 namespace Niobium.Invoicing.UI
 {
-    public class InvoiceEditViewModel(
-        IAuthenticator authenticator,
-        ILoadingStateService loadingStateService,
-        ICommand<LoadCommandParameter, LoadCommandResult<InvoiceDomain>> loadCommand)
-            : DomainViewModel<InvoiceDomain, Invoice>(loadingStateService)
+    public class InvoiceEditViewModel(IAuthenticator authenticator, IInvoicingPlatformService service,
+        PortalInvoiceSession session, INavigator navigator) : BaseViewModel
     {
+        private PortalAccount? account;
+        private bool busy;
+        private bool editableState;
+        public override bool IsBusy => busy;
+        public Invoice? Entity { get; private set; }
         [Display(Name = "Payment Instructions")]
         [EditMode(IsRequired = true)]
         public string? PaymentInstructions
@@ -83,88 +86,117 @@ namespace Niobium.Invoicing.UI
 
         [Display(Name = "Sub Total")]
         [EditMode(Control = PropertyControl.Label)]
-        public string SubTotal => Entity == null ? "0.00" : Entity.ToDisplaySubTotal(InvoiceItems.Select(i => i.Entity));
+        public string SubTotal => Entity == null ? "0.00" : CanEdit
+            ? Entity.ToDisplaySubTotal(InvoiceItems.Select(i => i.Entity)) : Entity.SubtotalCurrency.ToDisplayLocal(Entity.SubtotalCents);
 
         [Display(Name = "Tax")]
         [EditMode(Control = PropertyControl.Label)]
-        public string TaxTotal => Entity == null ? "0.00" : Entity.ToDisplayTaxTotal(InvoiceItems.Select(i => i.Entity));
+        public string TaxTotal => Entity == null ? "0.00" : CanEdit
+            ? Entity.ToDisplayTaxTotal(InvoiceItems.Select(i => i.Entity)) : Entity.TaxCurrency.ToDisplayLocal(Entity.TaxCents);
 
         [Display(Name = "Grand Total")]
         [EditMode(Control = PropertyControl.Label)]
-        public string GrandTotal => Entity == null ? "0.00" : Entity.ToDisplayGrandTotal(InvoiceItems.Select(i => i.Entity));
+        public string GrandTotal => Entity == null ? "0.00" : CanEdit
+            ? Entity.ToDisplayGrandTotal(InvoiceItems.Select(i => i.Entity)) : Entity.GrandTotalCurrency.ToDisplayLocal(Entity.GrandTotalCents);
 
         [Display(Name = "Item")]
         public List<InvoiceItemViewModel> InvoiceItems { get; private set; } = [];
 
-        // Match the existing POST /invoices upper-age limit. The server remains authoritative.
+        // Verified application lines and the existing POST /invoices age
+        // boundary. The server owns stored lifecycle, group and mutation rules.
         public bool ItemsLoaded { get; private set; }
-        public bool CanEdit => ItemsLoaded && Entity != null &&
+        public bool CanEdit => IsInitialized && ItemsLoaded && editableState && Entity != null &&
             DateTimeOffset.UtcNow - Entity.Created <= TimeSpan.FromMinutes(30);
+        public bool WithinEditingWindow => Entity != null && DateTimeOffset.UtcNow - Entity.Created <= TimeSpan.FromMinutes(30);
         public string? ItemsError { get; private set; }
 
         [Display(Name = "Add Item")]
-        public async Task NewInvoiceItemAsync()
+        public Task NewInvoiceItemAsync()
         {
-            if (IsInitialized && CanEdit)
+            if (!busy && CanEdit && Entity != null)
             {
-                InvoiceItem invoiceItem = await Domain.BuildInvoiceItemAsync();
-                InvoiceItemViewModel invoiceItemViewModel = new(invoiceItem, Entity.Culture);
-                InvoiceItems.Add(invoiceItemViewModel);
+                InvoiceItem item = InvoiceItem.BuildNew(Entity.GetID(), Entity.GrandTotalCurrency);
+                while (InvoiceItems.Any(line => line.Entity.ID == item.ID)) item.ID++;
+                InvoiceItems.Add(new(item, Entity.Culture));
             }
+            return Task.CompletedTask;
         }
 
         [Display(Name = "Save Invoice")]
         public async Task SaveAsync()
         {
-            if (IsInitialized && CanEdit)
+            if (busy || !CanEdit || Entity == null || account == null)
+                return;
+            busy = true;
+            OnRefreshRequested();
+            try
             {
-                await Domain.SaveAsync(InvoiceItems.Select(i => i.Entity));
+                if (await PortalAccount.ReadAsync(authenticator) != account)
+                    throw new ApplicationException(InternalError.AuthenticationRequired);
+                Invoice invoice = Entity;
+                await service.IssueInvoiceAsync(invoice, InvoiceItems.Select(i => i.Entity));
+                session.Complete(account, invoice.GetID());
+                await navigator.NavigateToAsync("/invoices");
             }
+            catch (Exception error) when (error is HttpRequestException or System.Text.Json.JsonException or
+                InvalidOperationException or ApplicationException)
+            {
+                ItemsLoaded = false;
+                ItemsError = "Invoice save was not confirmed. Reload before editing or retrying.";
+            }
+            finally { busy = false; OnRefreshRequested(); }
         }
 
         public CultureInfo? Culture => Entity == null ? null : Currency.GetCulture(Entity.Culture);
 
         public async Task InitializeAsync(long invoiceID, CancellationToken cancellationToken = default)
         {
-            Guid? user = await authenticator.GetUserIDAsync(cancellationToken);
-            if (!user.HasValue)
+            if (busy) return;
+            busy = true;
+            ItemsLoaded = false;
+            ItemsError = null;
+            editableState = false;
+            Entity = null;
+            InvoiceItems = [];
+            account = null;
+            OnRefreshRequested();
+            try
             {
-                return;
+                PortalAccount current = await PortalAccount.ReadAsync(authenticator, cancellationToken);
+                Invoice? draft = session.TakeForEditor(current, invoiceID);
+                if (draft != null)
+                {
+                    Entity = draft;
+                    editableState = true;
+                }
+                else
+                {
+                    InvoiceApplicationDetails result = await service.GetInvoiceAsync(invoiceID, cancellationToken);
+                    Entity = InvoiceEditorProjection.Create(current, invoiceID, result);
+                    List<InvoiceItem> items = InvoiceEditorProjection.Items(Entity, result);
+                    editableState = !result.Details.Summary.Cancelled && result.Details.Summary.Preparation is
+                        InvoicePreparationStage.Draft or InvoicePreparationStage.Ready or InvoicePreparationStage.Retryable;
+                    bool readOnly = !editableState || !WithinEditingWindow;
+                    InvoiceItems = [.. items.Select(item => new InvoiceItemViewModel(item, Entity.Culture, readOnly))];
+                }
+                if (await PortalAccount.ReadAsync(authenticator, cancellationToken) != current)
+                    throw new ApplicationException(InternalError.AuthenticationRequired);
+                account = current;
+                ItemsLoaded = true;
             }
-
-            LoadCommandResult<InvoiceDomain> loaded = await loadCommand.ExecuteAsync(new LoadCommandParameter(user.Value.ToString(), invoiceID.ToString()), cancellationToken);
-            InvoiceDomain domain = loaded.DomainsLoaded.Single();
-            await InitializeAsync(domain, cancellationToken: cancellationToken);
-        }
-
-        protected override async Task OnInitializedAsync(CancellationToken cancellationToken)
-        {
-            if (IsInitialized)
+            catch (Exception error) when (error is HttpRequestException or System.Text.Json.JsonException or
+                InvalidCastException or InvalidOperationException or ApplicationException)
             {
-                ItemsLoaded = false;
-                ItemsError = null;
+                Entity = null;
                 InvoiceItems = [];
-                try
-                {
-                    List<InvoiceItem> invoiceItems = await Domain.GetInvoiceItemsAsync(cancellationToken);
-                    InvoiceItems = [.. invoiceItems.Select(item => new InvoiceItemViewModel(item, Entity.Culture))];
-                    ItemsLoaded = true;
-                }
-                catch (HttpRequestException ex)
-                {
-                    ItemsError = $"Invoice lines could not be loaded (HTTP {(int?)ex.StatusCode ?? 0}). Reload before editing.";
-                }
-                catch (System.Text.Json.JsonException)
-                {
-                    ItemsError = "Invoice lines could not be read. Reload before editing.";
-                }
-                catch (Exception ex) when (ex is InvalidCastException or InvalidOperationException or ApplicationException)
-                {
-                    ItemsError = "Invoice lines could not be read. Reload before editing.";
-                }
+                ItemsError = "Invoice lines could not be loaded or verified. Reload before editing.";
             }
-
-            await base.OnInitializedAsync(cancellationToken);
+            finally
+            {
+                busy = false;
+                await base.InitializeAsync(cancellationToken: cancellationToken);
+                OnRefreshRequested();
+            }
         }
     }
 }

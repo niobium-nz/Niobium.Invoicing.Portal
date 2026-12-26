@@ -1,8 +1,26 @@
-﻿@layout MainLayout
+@layout MainLayout
 @page "/invoices"
 @inject InvoiceListViewModel ViewModel
+@implements IDisposable
 
 <PageTitle>Invoices</PageTitle>
 <h1>Invoices</h1>
-<a href="/invoices/new">Create</a>
-<CardDisplayView Data="ViewModel" />
+<a href="/billees">Create invoice</a>
+@if (ViewModel.ErrorMessage != null)
+{
+    <p role="alert">@ViewModel.ErrorMessage</p>
+    <button disabled="@ViewModel.IsBusy" @onclick="ReloadAsync">Reload</button>
+}
+<CardDisplayView @key="ViewModel.Revision" Data="ViewModel" />
+@if (ViewModel.HasMore)
+{
+    <button disabled="@ViewModel.IsBusy" @onclick="NextAsync">Load more</button>
+}
+
+@code {
+    protected override void OnInitialized() => ViewModel.RefreshRequested += Changed;
+    private void Changed(object? sender, EventArgs e) => _ = InvokeAsync(StateHasChanged);
+    private Task ReloadAsync() => ViewModel.RefreshAsync();
+    private Task NextAsync() => ViewModel.LoadMoreAsync();
+    public void Dispose() => ViewModel.RefreshRequested -= Changed;
+}
