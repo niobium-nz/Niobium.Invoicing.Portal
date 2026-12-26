@@ -33,12 +33,28 @@ internal sealed class InvoicingPlatformService(IHttpClientFactory httpClientFact
         return request;
     }
 
+    private static async Task<HttpResponseMessage> SendAsync(HttpClient client, HttpRequestMessage request,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await client.SendAsync(request, cancellationToken);
+        }
+        catch (Polly.ExecutionRejectedException error)
+        {
+            // A timeout/open circuit does not establish the outcome of a server
+            // mutation. Surface a status-less transport failure to the existing
+            // UI boundary; it must never be mistaken for an owned 404.
+            throw new HttpRequestException("The authenticated application request did not complete.", error);
+        }
+    }
+
     private async Task<TResult> QueryAsync<TQuery, TResult>(string endpoint, TQuery input, CancellationToken cancellationToken)
         where TResult : class
     {
         using HttpClient client = Client();
         using HttpRequestMessage request = Request(endpoint, input);
-        using HttpResponseMessage response = await client.SendAsync(request, cancellationToken);
+        using HttpResponseMessage response = await SendAsync(client, request, cancellationToken);
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadFromJsonAsync<TResult>(WebJson, cancellationToken)
             ?? throw new JsonException("Missing application query response.");
@@ -70,7 +86,7 @@ internal sealed class InvoicingPlatformService(IHttpClientFactory httpClientFact
             Content = new StringContent(JsonMarshaller.Marshall(payload), Encoding.UTF8, "application/json")
         };
         request.Headers.CacheControl = new() { NoStore = true };
-        using HttpResponseMessage response = await client.SendAsync(request, cancellationToken);
+        using HttpResponseMessage response = await SendAsync(client, request, cancellationToken);
         response.EnsureSuccessStatusCode();
     }
 }

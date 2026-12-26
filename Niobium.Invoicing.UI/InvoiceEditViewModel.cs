@@ -193,7 +193,7 @@ namespace Niobium.Invoicing.UI
             }
         }
 
-        public CultureInfo? Culture => Entity == null ? null : Currency.GetCulture(Entity.Culture);
+        public CultureInfo? Culture => Entity == null ? null : CultureInfo.GetCultureInfo(Entity.Culture);
 
         public Task InitializeAsync(long invoiceID, CancellationToken cancellationToken = default)
             => LoadAsync(invoiceID, force: false, cancellationToken);
@@ -266,6 +266,9 @@ namespace Niobium.Invoicing.UI
                 if (reconciling)
                     session.CompleteReconciledDraft(current, revision, invoiceID);
 
+                // The presentation model carries a locale (e.g. en-NZ), not a currency code.
+                // Verify before exposing read-only date/item rendering.
+                _ = CultureInfo.GetCultureInfo(entity.Culture);
                 bool readOnly = !editable || DateTimeOffset.UtcNow - entity.Created > TimeSpan.FromMinutes(30);
                 Entity = entity;
                 InvoiceItems = [.. items.Select(item => new InvoiceItemViewModel(item, entity.Culture, readOnly))];
@@ -276,7 +279,7 @@ namespace Niobium.Invoicing.UI
                 ItemsLoaded = true;
             }
             catch (Exception error) when (error is HttpRequestException or System.Text.Json.JsonException or
-                InvalidCastException or InvalidOperationException or ApplicationException or OperationCanceledException)
+                InvalidCastException or InvalidOperationException or ApplicationException or OperationCanceledException or ArgumentException)
             {
                 if (!IsCurrentEditor(editor, invoiceID))
                     return;

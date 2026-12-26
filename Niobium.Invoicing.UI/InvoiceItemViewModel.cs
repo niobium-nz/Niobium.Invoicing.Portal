@@ -45,6 +45,6 @@ namespace Niobium.Invoicing.UI
 
         public override bool IsBusy => false;
 
-        public CultureInfo Culture => Currency.GetCulture(culture);
+        public CultureInfo Culture => CultureInfo.GetCultureInfo(culture);
     }
 }

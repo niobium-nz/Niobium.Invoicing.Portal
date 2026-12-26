@@ -18,6 +18,10 @@
         <button @onclick="ViewModel.DiscardUnconfirmedDraftAsync">Discard unconfirmed local draft</button>
     }
 }
+else if (ViewModel.IsBusy)
+{
+    <p role="status">Loading or saving invoice…</p>
+}
 else if (!ViewModel.ItemsLoaded || !ViewModel.CurrentAccount)
 {
     <p>Loading invoice lines…</p>

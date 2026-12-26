@@ -33,6 +33,16 @@ historical and editable lines, same-owner held read and save navigation,
 same-owner draft line preservation, an unconfirmed new-draft response and
 fresh-lookup/discard, plus account transitions. Its fixture rejects direct
 Table/SAS traffic; writes are only intercepted synthetic test responses.
+The earlier exact corrected candidate exposed the shared named Platform API
+retry policy replaying an unsafe POST on a synthetic lost response. This is
+tracked in [Niobium #52](https://github.com/niobium-nz/Niobium/issues/52); the
+Portal must adopt the verified shared non-retrying unsafe-method transport
+before claiming the uncertain-submit fixture passes. A date rendering issue
+also surfaced because a locale was passed to a currency-code lookup; the
+editor now validates the locale and shows a busy state during submission.
+A resilience rejection is a status-less transport failure, not evidence of
+404 or noncommit.
+
 Use the documented independent current-head code/security review, required
 green checks and genuine 5he11 formal approval before merge. This is local
 development and no Portal deployment is intended.

@@ -21,7 +21,7 @@ public sealed class InvoiceViewModel(InvoiceApplicationCard card, PortalAccount 
     public string TaxTotal => Currency.Parse(card.TaxCurrency).ToDisplayLocal(card.Summary.TaxCents);
     [Display(Name = "Grand Total")]
     public string GrandTotal => Currency.Parse(card.Summary.Currency).ToDisplayLocal(card.Summary.GrandTotalCents);
-    public CultureInfo Culture => Currency.GetCulture(card.Culture);
+    public CultureInfo Culture => CultureInfo.GetCultureInfo(card.Culture);
 
     [Display(Name = "View Invoice")]
     public async Task ViewAsync()

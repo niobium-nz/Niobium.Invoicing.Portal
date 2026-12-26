@@ -57,7 +57,7 @@ def main():
             summary['subtotalCents']=2500; summary['grandTotalCents']=2500
             lines[0]['lineTotalCents']=2500
         details={'summary':summary,'billerName':'Synthetic biller','billerAddress':address,'billeeAddress':address,
-                 'billingCycle':0,'taxRatePercentile':0,'terms':'Fixture terms','paymentInstructions':'Fixture payment',
+                 'dueBy':issued,'billingCycle':0,'taxRatePercentile':0,'terms':'Fixture terms','paymentInstructions':'Fixture payment',
                  'lineStatus':'Unverified' if kind=='unknown' else 'Verified','lines':lines}
         return {'details':details,'culture':'en-NZ','timeZone':'Pacific/Auckland','subtotalCurrency':'NZD',
                 'taxCurrency':'NZD','settledCents':0,'particulars':'Fixture','taxKind':None}
