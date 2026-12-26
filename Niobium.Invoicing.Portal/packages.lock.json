@@ -56,26 +56,26 @@
       },
       "Niobium.Channel.Blazor.Fluent": {
         "type": "Direct",
-        "requested": "[5.0.164, )",
-        "resolved": "5.0.164",
-        "contentHash": "4AZM8a2DBjS37204wzL48Sm52HLsHjqWvtjl22WhLNWgurr1KXZU2ewnKAGcBUY9kT8dGTjgAN+DF1eXP7Vlzg==",
+        "requested": "[5.0.174, )",
+        "resolved": "5.0.174",
+        "contentHash": "Y+bzWhR2xJYR8TaJi9HtOAUB/3kyZfbwkrm1/1DKPrKCaKKH1fh9pkr7NOMRFPLaMRETMICpP1l7sIDR2utmgA==",
         "dependencies": {
           "Microsoft.AspNetCore.Components.Web": "10.0.16",
           "Microsoft.FluentUI.AspNetCore.Components": "4.14.4",
           "Microsoft.FluentUI.AspNetCore.Components.Icons": "4.14.4",
-          "Niobium.Channel.Blazor": "5.0.164"
+          "Niobium.Channel.Blazor": "5.0.174"
         }
       },
       "Niobium.Channel.Identity.Blazor": {
         "type": "Direct",
-        "requested": "[5.0.164, )",
-        "resolved": "5.0.164",
-        "contentHash": "dxD7caEJqWDyRvFBqUkT0vFUKaWFf/I8EFJ+hEu7AlBLHCsq2KByy6n4mAamHYg1ZtjabVEDf2ASaxhvhb0qyw==",
+        "requested": "[5.0.174, )",
+        "resolved": "5.0.174",
+        "contentHash": "GLVCvpyjhtrdTigled+2cbqynHf7kyohEvGMqDIsgL/Yy8GpDwWb0PjnToPrVFKGWLwvjoJgkA/Td4z9HdIhYQ==",
         "dependencies": {
           "Microsoft.AspNetCore.Components.Authorization": "10.0.16",
           "Microsoft.AspNetCore.Components.Web": "10.0.16",
           "Microsoft.AspNetCore.Components.WebAssembly": "10.0.16",
-          "Niobium.Channel.Blazor": "5.0.164",
+          "Niobium.Channel.Blazor": "5.0.174",
           "Niobium.Identity": "5.0.164"
         }
       },
@@ -509,20 +509,20 @@
       },
       "Niobium.Channel.Blazor": {
         "type": "Transitive",
-        "resolved": "5.0.164",
-        "contentHash": "lhDes4Hqn7lcscT7jCKxIDOCGBlbt2RqSflsK6/FtojAVEwMM2qg6UvZ/y93WruHkqa6BwCWkwK4kTtJzUdECw==",
+        "resolved": "5.0.174",
+        "contentHash": "SLFlsobqS3hY7K1NtBWFupPVjgX7sW0GQXPGgZVA5d9ZpreRUYCkrU7N0WBQTklN2lwqGMNMo3feEHMWzZQnTg==",
         "dependencies": {
           "Microsoft.AspNetCore.Components.Web": "10.0.16",
           "Niobium.Abstractions": "5.0.160",
           "Niobium.Channel": "5.0.160",
-          "Niobium.Channel.Identity": "5.0.164",
+          "Niobium.Channel.Identity": "5.0.174",
           "Niobium.Helper": "5.0.160"
         }
       },
       "Niobium.Channel.Identity": {
         "type": "Transitive",
-        "resolved": "5.0.164",
-        "contentHash": "yyvuSU7bBq8uuNgbQ6OjLYlv3lc++Hlei7CXvB1H+D6YM00SaoWtM06xBbPnGP3HQFJhHlKUFCS9DHFVYnlu4A==",
+        "resolved": "5.0.174",
+        "contentHash": "s36YGoRkYK5yax1RKYazrZgaAfUEY3TWt1dK41msxpDoAyL+yksV04BkCw0BAqNac/up8ipXLDXQxNP/m9g9BQ==",
         "dependencies": {
           "Microsoft.Extensions.DependencyInjection.Abstractions": "10.0.11",
           "Microsoft.Extensions.Http.Resilience": "10.9.0",
@@ -630,7 +630,7 @@
         "type": "Project",
         "dependencies": {
           "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.16, )",
-          "Niobium.Channel.Identity": "[5.0.164, )",
+          "Niobium.Channel.Identity": "[5.0.174, )",
           "Niobium.Channel.Profile": "[5.0.164, )",
           "Niobium.Invoicing.Contracts": "[2.0.136, )"
         }

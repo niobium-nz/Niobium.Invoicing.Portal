@@ -9,7 +9,7 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.16" />
-    <PackageReference Include="Niobium.Channel.Identity" Version="5.0.164" />
+    <PackageReference Include="Niobium.Channel.Identity" Version="5.0.174" />
     <PackageReference Include="Niobium.Channel.Profile" Version="5.0.164" />
     <PackageReference Include="Niobium.Invoicing.Contracts" Version="2.0.136" />
   </ItemGroup>
