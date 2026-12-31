@@ -9,12 +9,45 @@ requests. It uses the same existing application bearer and server-owned
 `POST /billees/query`, `POST /invoices/query`, `POST /invoices/get` and
 Billee lookup, while preserving the ordinary server invoice issue path.
 The server derives the biller and management group; the Portal never selects a
-storage partition. Current package pins are the published Invoicing Contracts
-2.0.136 and framework .160/.164 families, with signed shared Channel.Identity,
-Channel.Identity.Blazor and Channel.Blazor.Fluent .174 (Channel.Blazor .174
-transitively), with exact regenerated public NuGet
-locks. Earlier package graphs and direct Table/SAS receipts below are historical,
-not acceptance requirements for the current runtime.
+storage partition. Current package preparation retains published Invoicing Contracts
+2.0.136, Profile and Finance pins, and moves the signed shared
+Channel.Identity, Channel.Identity.Blazor and Channel.Blazor.Fluent to
+5.0.199 (Channel.Blazor 5.0.199 transitively). The published
+Channel.Identity manifest requires Channel 5.0.178 and Identity 5.0.188;
+the UI's direct pins meet those exact floors. Abstractions and Helper
+resolve transitively to 5.0.178. All three lockfiles are regenerated from
+the public feed. Earlier package graphs and direct Table/SAS receipts
+below are historical, not acceptance requirements for the current runtime.
+
+### Shared-client preparation for Identity #45
+
+The [shared 5.0.199 release](https://github.com/niobium-nz/Niobium/pull/69#issuecomment-8216159182)
+adds a separately opt-in typed app login client and fixes late/overlapping
+session-storage work. This dependency batch does not switch the Portal UI,
+change its eight-digit current challenge flow, or activate the held new
+Identity route. Preserve the existing biller-enrollment page and owned
+read/write boundary during the separately reviewed coordinated migration.
+
+Local verification on 31 December 2026 used the current pinned .NET SDK
+10.0.405 and the reviewed public NuGet configuration. An initial attempted
+upgrade identified two real NU1605 downgrade errors for Channel and Identity;
+the package manifests confirmed the minimum versions above. Updating only
+those two additional direct pins allowed dependency-refresh restore, then
+a fresh locked-mode restore of all three projects. All eight newly resolved
+Niobium artifacts passed repository-signature verification via
+`dotnet nuget verify --all`. Core and UI Release compilation passed with
+zero warnings/errors, as did the local settings and intercepted scoped-fixture
+checks (4 Python, 6 Node).
+
+The unchanged baseline and this candidate both fail local WASM Publish at
+the same MSBuild task-host boundary, MSB4216 in ComputeWasmBuildAssets
+followed by MSB4027. The SDK's x64 executable is present and starts; no
+root cause beyond that task-host failure is claimed. Do not suppress the
+build target or treat successful Core/UI compilation as Portal acceptance.
+Require the normal hosted Portal checks to publish the actual Release
+artifact and run the controlled browser fixtures. Any required live TEST
+browser verification remains separate; no mail, live sign-in, provider or
+business-data operations were performed in this preparation.
 
 The local invoice editor keeps the never-submitted invoice metadata and lines as
 one same-owner draft across an ordinary component remount. An explicit new
