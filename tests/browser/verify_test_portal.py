@@ -7,6 +7,7 @@ import subprocess
 import uuid
 from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright
+from browser_channel import add_browser_channel_argument
 
 APP = '5477d2db-2bdb-4488-9742-df4ea7c18225'
 IDENTITY = 'test.api.identity.niobium.co.nz'
@@ -71,6 +72,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('origin', help='Loopback origin serving your isolated local Release artifact')
     parser.add_argument('--no-remember', action='store_true', help='Prove transient browser session retains no saved tokens')
+    add_browser_channel_argument(parser)
     args = parser.parse_args()
     origin = urlsplit(args.origin)
     if (origin.scheme not in ('http', 'https') or origin.hostname not in ('localhost', '127.0.0.1')
@@ -81,7 +83,7 @@ def main():
     steps = []
     read_row(email, absent=True)
     with sync_playwright() as p:
-        browser = p.chromium.launch(channel='chrome', headless=True)
+        browser = p.chromium.launch(channel=args.browser_channel, headless=True)
         context = browser.new_context()
         # Permit only the chosen local origin and exact TEST application/Identity hosts.
         # The Portal must never use a resource grant or direct Table. Abort any
@@ -171,7 +173,7 @@ def main():
             empty = page.evaluate("() => ['idToken','accessToken','resourceTokens'].every(key => [null, '', '{}'].includes(localStorage.getItem(key)))")
             assert empty, 'Non-remembered session persisted credentials.'
             steps += ['owned-application-queries', 'no-remember-cache-empty']
-            print(json.dumps({'steps': steps, 'exchangeMethodsAndStatuses': exchanges, 'ownedQueryStatuses': queries, 'browser': browser.version}))
+            print(json.dumps({'steps': steps, 'exchangeMethodsAndStatuses': exchanges, 'ownedQueryStatuses': queries, 'browserChannel': args.browser_channel, 'browser': browser.version}))
             context.close(); browser.close()
             return
         # The old shared browser cache used the same keys. An absent cached access token
@@ -220,7 +222,7 @@ def main():
         # expiry are testable here, not a prior public deployment upgrade.
         assert not prohibited
         steps.append('owned-application-queries')
-        print(json.dumps({'steps': steps, 'exchangeMethodsAndStatuses': exchanges, 'ownedQueryStatuses': queries, 'browser': browser.version, 'accessAssertionExpiryGapSeconds': expiry_gap_seconds}))
+        print(json.dumps({'steps': steps, 'exchangeMethodsAndStatuses': exchanges, 'ownedQueryStatuses': queries, 'browserChannel': args.browser_channel, 'browser': browser.version, 'accessAssertionExpiryGapSeconds': expiry_gap_seconds}))
         context.close()
         browser.close()
 

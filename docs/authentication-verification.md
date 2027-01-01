@@ -111,6 +111,15 @@ TEST baseline containing the required owned command; syntax/intercepted
 source proof does not claim a fresh live helper run, actual role/data changes,
 deployment or manual user acceptance.
 
+Both optional real TEST helpers accept an explicit `--browser-channel`
+selection: `chrome` retains the historical default, while `msedge` selects
+installed Microsoft Edge through Playwright. The successful evidence records
+both the selected channel and browser version. The helper still creates its
+own isolated browser context; neither option reuses a personal signed-in
+browser session or changes the required TEST authorization, fixture scope,
+deployed baseline, route guard or acceptance criteria. The hosted offline
+browser-channel argument check does not invoke a real TEST helper.
+
 ## Historical released dependencies and artifact (pre-owned-query Portal)
 
 - Shared authentication framework PR [#22](https://github.com/niobium-nz/Niobium/pull/22), merged commit `0faf0b83fa3bdb4c96c41d90143189fc93875cd3`. [Publish run 51443227425](https://github.com/niobium-nz/Niobium/actions/runs/51443227425) published `5.0.120`.
