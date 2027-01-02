@@ -6,6 +6,7 @@ from pathlib import Path
 from urllib.parse import urlsplit, unquote
 from verify_test_portal import APP, IDENTITY, INVOICE, TEST_TABLE, read_row, read_code, endpoint, owned_application_query
 from playwright.sync_api import sync_playwright
+from browser_channel import add_browser_channel_argument
 
 API='https://'+INVOICE
 
@@ -89,6 +90,7 @@ def main():
     parser.add_argument('origin')
     parser.add_argument('--expected-server',required=True)
     parser.add_argument('--receipt',required=True,type=Path)
+    add_browser_channel_argument(parser)
     args=parser.parse_args()
     origin=urlsplit(args.origin)
     if (origin.scheme not in ('http','https') or origin.hostname not in ('localhost','127.0.0.1')
@@ -101,7 +103,7 @@ def main():
     email='ivc-'+uuid.uuid4().hex+'@test.invalid'
     read_row(email, absent=True)
     with sync_playwright() as p:
-        browser=p.chromium.launch(channel='chrome',headless=True)
+        browser=p.chromium.launch(channel=args.browser_channel,headless=True)
         context=browser.new_context(viewport={'width':1600,'height':1800})
         bad=[]
         owner=None
@@ -196,7 +198,7 @@ def main():
         assert len(responses)>=2 and all(r=={'status':200,'own':True} for r in responses) and not bad
         health=page.evaluate('''async api=>{const r=await fetch(api+'/health',{cache:'no-store',redirect:'error'});return await r.json()}''',API)
         assert health['status']=='ready' and health['commit']==expected_server
-        print(json.dumps({'browser':browser.version,'ownedDetailStatuses':responses,'saves':saves,'readback':readback,'separateSyntheticSeedRequests':seed_requests,'noRuntimeDirectStorage':True,'exactHealthReady':True}),flush=True)
+        print(json.dumps({'browserChannel':args.browser_channel,'browser':browser.version,'ownedDetailStatuses':responses,'saves':saves,'readback':readback,'separateSyntheticSeedRequests':seed_requests,'noRuntimeDirectStorage':True,'exactHealthReady':True}),flush=True)
         context.close(); browser.close()
 
 if __name__=='__main__':

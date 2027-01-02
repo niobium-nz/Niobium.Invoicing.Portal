@@ -28,6 +28,7 @@ jobs:
       - name: Verify owned fixture seed and guard offline (no live calls)
         run: |
           python3 -m unittest discover -s tests/browser -p test_scoped_seed_guard.py
+          python3 -m unittest discover -s tests/browser -p test_browser_channel.py
           node --test tests/browser/verify_offline_scoped_seed.cjs
       - name: Configure TEST release
         run: cp Niobium.Invoicing.Portal/config/appsettings.test.example.json Niobium.Invoicing.Portal/wwwroot/appsettings.json
