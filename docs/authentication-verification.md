@@ -23,10 +23,27 @@ below are historical, not acceptance requirements for the current runtime.
 
 The [shared 5.0.199 release](https://github.com/niobium-nz/Niobium/pull/69#issuecomment-8216159182)
 adds a separately opt-in typed app login client and fixes late/overlapping
-session-storage work. This dependency batch does not switch the Portal UI,
+session-storage work. The completed package-only batch did not switch the Portal UI,
 change its eight-digit current challenge flow, or activate the held new
 Identity route. Preserve the existing biller-enrollment page and owned
 read/write boundary during the separately reviewed coordinated migration.
+
+The subsequent, unmerged typed Portal source candidate uses the released
+credential-safe bearer-validation client for the same configured application
+and issuer. The exact app-scoped request is email-only; delivery acceptance
+does not establish an assertion, session or actual inbox receipt. Only a
+verified interactive assertion may enter the existing separate Invoicing
+exchange and, when required, service-owned biller registration. The pending
+mailbox and Remember choice cannot change mid-attempt; an actual editable
+mailbox change clears any previous Remember choice and code. Six ASCII digits are
+kept as text. No legacy fallback or automatic code replay is used. The
+unchanged live TEST helpers use the prior legacy route and are not eligible
+against this source candidate. The three intercepted offline browser suites
+exercise the new route and original owned application journeys, including
+refusal before exchange. These suites are not evidence of actual route
+activation, consumer cutover, inbox delivery or password support. The
+coordinated route/consumer acceptance and formal review gates remain open.
+
 
 Local verification on 31 December 2026 used the current pinned .NET SDK
 10.0.405 and the reviewed public NuGet configuration. An initial attempted
@@ -88,37 +105,31 @@ Use the documented independent current-head code/security review, required
 green checks and genuine 5he11 formal approval before merge. This is local
 development and no Portal deployment is intended.
 
-The optional real TEST helper `tests/browser/verify_test_portal.py` observes
-actual synthetic registration, exact owned POST query authorization and cache
-renewal; it rejects any runtime Table/SAS request. The existing separately
-scoped `verify_test_scoped_items.py` helper now prepares its synthetic
-Billee through the ordinary application-owned `POST /billees/create` contract
-tracked by Invoicing #164/#180. One acknowledged create and exact owned
-`/billees/get` version/profile readback must complete before the existing
-synthetic no-notification invoice. The route guard refuses all Table/SAS
-traffic throughout, additional create attempts or other Billee mutations.
-An unconfirmed create/read/issue stops, retaining the existing private fixture
-receipt; nothing retries automatically. Subsequent browser verification
-remains the owned `POST /invoices/get`, synthetic ordinary edit and server
-logical readback. No normal UI Billee mutation screen or direct grant
-retirement is inferred from this updated optional fixture.
+The prior legacy actual TEST browser procedures are historical evidence, not
+current instructions. The owner-approved
+[trigger-only deployed acceptance](https://github.com/niobium-nz/Niobium.Identity/issues/43#issuecomment-8296636122)
+requires the separate owning-service notification handoff only, no actual
+code retrieval, redemption, login completion or inbox receipt. Both old
+live helpers and their Login reader are removed from this local source.
+No Portal deployment or new real fixture operation is requested.
 
-Normal hosted checks exercise this exact seed script through wholly mocked
-HTTP responses and its pure route guard, with no actual test identity, token,
-credential, resource or business operation. Executing either real TEST helper
-requires the applicable exact synthetic authorization and accepted deployed
-TEST baseline containing the required owned command; syntax/intercepted
-source proof does not claim a fresh live helper run, actual role/data changes,
-deployment or manual user acceptance.
+The existing synthetic Billee seed script is retained byte-for-byte as
+an isolated test expression. The in-memory VM supplies an invented owner,
+group, token and intercepted HTTP responses. One acknowledged create,
+exact owned version/profile readback and existing no-notify invoice
+payload are tested without any actual service. Uncertain or invalid
+responses stop; nothing retries. The separate intercepted Release
+browser tests still cover typed authentication, registration/exchange,
+owned POST queries/items, remembered expiry/reload and nonremembered
+cache-negative/reload, and ordinary synthetic editor behavior. The
+obsolete live-only route guard is not attached to any runtime operation;
+existing offline browser request interception and fixture assertions
+remain. No current actual login or role/data/provider evidence is inferred.
 
-Both optional real TEST helpers accept an explicit `--browser-channel`
-selection: `chrome` retains the historical default, while `msedge` selects
-installed Microsoft Edge through Playwright. The successful evidence records
-both the selected channel and browser version. The helper still creates its
-own isolated browser context; neither option reuses a personal signed-in
-browser session or changes the required TEST authorization, fixture scope,
-deployed baseline, route guard or acceptance criteria. The hosted offline
-browser-channel argument check does not invoke a real TEST helper.
+The historical real TEST helpers had explicit Chrome/Edge selection and
+fresh isolated browser contexts; these helpers are retired. The retained
+isolated Release browser fixtures still support the documented browser
+channel selector and never reuse a personal signed-in browser session.
 
 ## Historical released dependencies and artifact (pre-owned-query Portal)
 
@@ -163,7 +174,7 @@ No live billee or invoice transaction, real email, production permission/configu
 
 Portal [#4](https://github.com/niobium-nz/Niobium.Invoicing.Portal/issues/4) tracks the shared typed challenge and canonical outcome adoption. The exact known framework [#38 candidate](https://github.com/niobium-nz/Niobium/pull/38) at `8bd68dfa0188e6439dbff6e4cb67fc0e61de2b36` provides the DI-owned `IIdentityChallengeClient<string,EmailChallengeResponse,VerifiedEmailCredential>`, `IVerifiedIdentityAuthenticator.CompleteLoginAsync`, `LoginResult.Error` and normalized `StatusCode`. Portal uses those APIs without a local assertion client, new middleware or manual service-provider registration. The same existing configured app, origin, exchange resource/client, browser no-redirect/no-store, registration path and cache-context boundary remain. Both legacy 400 invalid_grant and opt-in RFC invalid_request with invalid_subject_token normalize to Unauthorized, while a plain invalid_request or transient service failure can retry the still-held assertion. RegistrationRequired and client/target denial retain their distinct previously observed UI behavior. The external MCP OAuth code/refresh protocol is not changed.
 
-The initial source candidate intentionally retained old package pins and locks until the signed framework #38 release became available. The separate framework #40 graph release was not proof that #38 was available. The signed package graph and successful lock regeneration below now prove the appropriate adoption pins. The optional `refresh_lockfiles=true` manual **Portal checks** run regenerates the three lockfiles from those exact selected source pins, verifies locked restore and all browser tests, and makes only those lockfiles available in a commit-specific artifact. Commit the generated lockfiles to that same branch, then rerun the default locked-mode proof; normal push and PR checks never silently update dependencies. The existing credential-free [Portal checks](../.github/workflows/portal-check.yml) workflow serves a local Release Portal and runs all existing settings, offline expiry/invoice and new `verify_offline_exchange_errors.py` browser cases in the same isolated hosted runner. Use the current reviewed-PR process and exact locked-mode proof before merge; the historical direct-main approach has been superseded. Local developer setup is not needed for these synthetic checks. This new scenario checks the two invalid-subject wire forms, invalid client/target, distinct ordinary invalid_request, transient retry and subsequent registration-required response with intercepted synthetic traffic, no registration or cached credentials. Then independently verify actual TEST email challenge/sign-in/registration/renewal using approved synthetic fixtures, before any optional RFC-invalid-subject server flag. Never enable a new Portal deployment, real email, real data or grant mutation from this source-only checkpoint. The synthetic browser proof below does not claim real TEST or PROD acceptance.
+The initial source candidate intentionally retained old package pins and locks until the signed framework #38 release became available. The separate framework #40 graph release was not proof that #38 was available. The signed package graph and successful lock regeneration below now prove the appropriate adoption pins. The optional `refresh_lockfiles=true` manual **Portal checks** run regenerates the three lockfiles from those exact selected source pins, verifies locked restore and all browser tests, and makes only those lockfiles available in a commit-specific artifact. Commit the generated lockfiles to that same branch, then rerun the default locked-mode proof; normal push and PR checks never silently update dependencies. The existing credential-free [Portal checks](../.github/workflows/portal-check.yml) workflow serves a local Release Portal and runs all existing settings, offline expiry/invoice and new `verify_offline_exchange_errors.py` browser cases in the same isolated hosted runner. Use the current reviewed-PR process and exact locked-mode proof before merge; the historical direct-main approach has been superseded. Local developer setup is not needed for these synthetic checks. This new scenario checks the two invalid-subject wire forms, invalid client/target, distinct ordinary invalid_request, transient retry and subsequent registration-required response with intercepted synthetic traffic, no registration or cached credentials. That historical expectation of actual TEST code redemption is superseded by the current owning-service trigger-only acceptance above; do not execute retired readers or actual login to continue the flow. Never enable a new Portal deployment, real email, real data or grant mutation from this source-only checkpoint. The synthetic browser proof below does not claim real TEST or PROD acceptance.
 
 ### Official package availability
 

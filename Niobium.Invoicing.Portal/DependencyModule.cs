@@ -1,4 +1,7 @@
+using Microsoft.Extensions.Options;
+using Niobium.Channel.Identity;
 using Niobium.Channel.Identity.Blazor;
+using Niobium.Identity;
 using Niobium.Invoicing.UI;
 
 namespace Niobium.Invoicing.Portal;
@@ -24,6 +27,8 @@ public static class DependencyModule
                 options.ResourceTokenHost = settings.PlatformHost;
                 options.PlatformAPIEndpoint = settings.PlatformHost;
             })
+            .AddAppLoginClient((http, provider) => AppLoginClient.CreateWithBearerValidation(http,
+                provider.GetRequiredService<IOptions<IdentityServiceOptions>>().Value))
             .AddUI();
     }
 }

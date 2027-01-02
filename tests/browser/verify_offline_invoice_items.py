@@ -8,7 +8,7 @@ import uuid
 from datetime import datetime, timezone
 from urllib.parse import urlsplit, parse_qs
 from playwright.sync_api import Error, sync_playwright
-from verify_offline_expiry import APP, SID, CHALLENGE, NOW, IDENTITY, INVOICE, jwt
+from verify_offline_expiry import APP, SID, EMAIL, CODE, NOW, IDENTITY, INVOICE, jwt, require_origin, AppLoginFixture
 
 ANCHOR = int(datetime(2100, 1, 1, tzinfo=timezone.utc).timestamp()*1000)
 BILLEE = str(uuid.uuid4())
@@ -31,7 +31,7 @@ def request_subject(request):
     return token_subject(auth.split(' ',1)[1])
 
 def main():
-    origin = urlsplit(sys.argv[1]); assert origin.hostname == '127.0.0.1'
+    origin = require_origin(sys.argv)
     state = {'bad': [], 'details': [], 'directory':[], 'invoicePages':[], 'writes': [], 'loginSid':SID,
              'draftId':None, 'oldDraftReads':[], 'profileReads':[], 'holdFirst':False, 'secondOwnerPages':0,
              'holdDetail':None, 'holdWrite':None, 'holdBillee':False, 'holdProfile':False, 'uncertainDraftId':None, 'uncertainReads':[]}
@@ -71,19 +71,17 @@ def main():
     def billee_result():
         return {'billeeId':BILLEE,'version':'fixture-directory-version','disabledAt':None,
                 'details':{'name':'First synthetic billee','currency':'NZD','culture':'en-NZ','timeZone':'Pacific/Auckland','addressLine1':'Fixture address'}}
+    login = AppLoginFixture({EMAIL:SID,"second@example.invalid":SECOND_SID}, headers)
     def route_fixture(route):
         r=route.request; u=urlsplit(r.url)
-        if u.hostname==origin.hostname and u.port==origin.port: route.continue_(); return
+        if (u.scheme,u.hostname,u.port)==(origin.scheme,origin.hostname,origin.port): route.continue_(); return
+        if u.scheme != 'https' or u.hostname not in (IDENTITY,INVOICE) or u.port not in (None,443):
+            state['bad'].append('unexpected endpoint'); route.abort(); return
         if r.method=='OPTIONS': route.fulfill(status=204,headers=headers); return
-        if u.hostname==IDENTITY and u.path=='/applications/'+APP+'/email-challenges' and r.method=='POST':
-            email=json.loads(r.post_data or '{}')['email']
-            assert email in ('offline@example.invalid','second@example.invalid')
-            state['loginSid']=SID if email=='offline@example.invalid' else SECOND_SID
-            route.fulfill(status=202,headers=headers,json={'challengeId':CHALLENGE}); return
-        if u.hostname==IDENTITY and u.path=='/auth' and r.method=='POST':
-            route.fulfill(status=200,headers={**headers,'Authorization':'Bearer '+jwt(APP,'niobium.platform',NOW+3600,subject=state['loginSid'])}); return
+        if login.respond(route): return
         if u.hostname==INVOICE and u.path=='/token' and r.method=='POST':
             assertion=parse_qs(r.post_data or '')['subject_token'][0]
+            assert login.validations > 0 and assertion == login.assertion
             owner=token_subject(assertion)
             route.fulfill(status=200,headers=headers,json={'access_token':jwt('Niobium.Invoicing.Client.Test','Niobium.Invoicing.Server.Test',NOW+3600,True,subject=owner),
                 'issued_token_type':'urn:ietf:params:oauth:token-type:access_token','token_type':'Bearer','expires_in':3600}); return
@@ -155,14 +153,14 @@ def main():
         state['bad'].append(r.method+':'+str(u.hostname)+u.path); route.abort()
     with sync_playwright() as p:
         browser=p.chromium.launch(channel=os.environ.get('PLAYWRIGHT_CHANNEL','chrome'),headless=True)
-        context=browser.new_context(viewport={'width':1600,'height':1800})
+        context=browser.new_context(service_workers='block',viewport={'width':1600,'height':1800})
         context.route('**/*',route_fixture)
         page=context.new_page(); page.on('console',lambda m: print(m.text[:600],flush=True) if m.type=='error' else None)
         page.goto(sys.argv[1]+'/login',timeout=120000)
         page.locator('#email').fill('offline@example.invalid')
         page.get_by_text('Remember this sign-in on this browser').click()
         page.get_by_role('button',name='Request code').click()
-        page.locator('#code').fill('12345678')
+        page.locator('#code').fill(CODE)
         page.get_by_role('button',name='Sign in',exact=True).click()
         page.get_by_role('heading',name='Billees').wait_for(timeout=20000)
         page.get_by_text('First synthetic billee',exact=True).wait_for(timeout=20000)
@@ -212,7 +210,7 @@ def main():
                 page.get_by_role('button',name='Use another email or request a new code').click()
                 page.locator('#email').fill(email)
                 page.get_by_role('button',name='Request code').click()
-            page.locator('#code').fill('12345678')
+            page.locator('#code').fill(CODE)
             page.get_by_role('button',name='Sign in',exact=True).click()
             page.get_by_role('heading',name='Billees').wait_for(timeout=20000)
             assert page.evaluate("() => window.__offlinePortalFixtureInstance")==instance_marker

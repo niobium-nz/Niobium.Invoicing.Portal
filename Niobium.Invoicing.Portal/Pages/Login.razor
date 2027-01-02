@@ -3,7 +3,9 @@
 @using Niobium.Identity
 @using System.Net
 @using System.Net.Http.Headers
-@inject IIdentityChallengeClient<string,EmailChallengeResponse,VerifiedEmailCredential> EmailChallenges
+@using Niobium.Channel.Identity
+@implements IDisposable
+@inject IAppLoginClient AppLogin
 @inject IVerifiedIdentityAuthenticator Authenticator
 @inject PortalSettings Settings
 @inject IHttpClientFactory Clients
@@ -17,11 +19,11 @@
 @if (assertion is null)
 {
     <label for="email">Email address</label>
-    <input id="email" type="email" autocomplete="email" @bind="email" disabled="@(busy || challenge.HasValue)" />
-    @if (challenge.HasValue)
+    <input id="email" type="email" autocomplete="email" @bind:get="email" @bind:set="ChangeEmail" @bind:event="oninput" disabled="@(busy || pending is not null)" />
+    @if (pending is not null)
     {
-        <label for="code">Eight-digit verification code</label>
-        <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" @bind="code" disabled="@busy" />
+        <label for="code">Six-digit verification code</label>
+        <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" @bind="code" disabled="@busy" />
         <button @onclick="Verify" disabled="@busy">Sign in</button>
         <button @onclick="Reset" disabled="@busy">Use another email or request a new code</button>
     }
@@ -50,7 +52,7 @@ else
     <button @onclick="Complete" disabled="@busy">Retry sign in</button>
     <button @onclick="Reset" disabled="@busy">Start again</button>
 }
-<label><input type="checkbox" @bind="remember" disabled="@busy" /> Remember this sign-in on this browser</label>
+<label><input type="checkbox" @bind="remember" disabled="@(busy || pending is not null)" /> Remember this sign-in on this browser</label>
 
 @code {
     [SupplyParameterFromQuery(Name = "returnUrl")]
@@ -58,73 +60,95 @@ else
 
     private string email = "", code = "", businessName = "", currency = "NZD", culture = "en-NZ", timeZone = "Pacific/Auckland";
     private string? assertion;
-    private Guid? challenge;
+    private sealed record PendingAttempt(string Email, bool Remember);
+    private PendingAttempt? pending;
+    private readonly CancellationTokenSource lifetime = new();
     private string? message;
-    private bool busy, remember, registrationRequired;
+    private bool busy, remember, registrationRequired, disposed;
+    private bool Active => !disposed && !lifetime.IsCancellationRequested;
+
+    private void ChangeEmail(string? value)
+    {
+        value ??= "";
+        if (!Active || busy || pending is not null || string.Equals(email, value, StringComparison.Ordinal)) return;
+        email = value;
+        code = "";
+        remember = false;
+        message = null;
+    }
 
     private async Task RequestCode()
     {
-        if (busy || string.IsNullOrWhiteSpace(email)) return;
+        if (!Active || busy || pending is not null || string.IsNullOrWhiteSpace(email)) return;
+        var attempt = new PendingAttempt(email, remember);
         busy = true; message = null;
         try
         {
-            var result = await EmailChallenges.BeginAsync(email);
-            if (result.StatusCode == HttpStatusCode.Accepted && result.ChallengeId.HasValue)
+            var result = await AppLogin.AuthenticateAsync(AppLoginRequest.Create(AppLoginEntry.EmailDelivery(attempt.Email)), lifetime.Token);
+            if (!Active) return;
+            if (result.Outcome == AppLoginOutcome.DeliveryAccepted && result.StatusCode == HttpStatusCode.Accepted &&
+                result.RequestedMethod == AuthenticationKind.Email)
             {
-                challenge = result.ChallengeId;
+                pending = attempt;
                 message = "Enter the verification code for your email address.";
             }
             else message = result.StatusCode == HttpStatusCode.TooManyRequests ? "Please wait before requesting another code." : "Unable to request a code. Check your email address and try again.";
         }
-        catch { message = "The verification service is currently unavailable. Please try again."; }
-        finally { busy = false; }
+        catch { if (Active) message = "The verification service is currently unavailable. Please try again."; }
+        finally { if (Active) busy = false; }
     }
 
     private async Task Verify()
     {
-        if (busy || !challenge.HasValue || code.Length != 8 || !code.All(char.IsAsciiDigit)) { message = "Enter the eight-digit code."; return; }
+        if (!Active || busy || pending is not { } attempt) return;
+        if (email != attempt.Email || remember != attempt.Remember || code.Length != 6 || !code.All(char.IsAsciiDigit))
+        { message = "Enter the six-digit code."; return; }
+        var submittedCode = code;
+        code = "";
         busy = true; message = null;
         try
         {
-            var result = await EmailChallenges.RedeemAsync(new VerifiedEmailCredential(email, challenge.Value, code));
-            code = "";
-            if (result.StatusCode != HttpStatusCode.OK || string.IsNullOrWhiteSpace(result.Token))
+            var result = await AppLogin.AuthenticateAsync(AppLoginRequest.Create(
+                AppLoginEntry.EmailVerification(attempt.Email, submittedCode)), lifetime.Token);
+            if (!Active) return;
+            if (result.Outcome != AppLoginOutcome.InteractiveAssertionVerified || result.StatusCode != HttpStatusCode.OK ||
+                result.AssertionResponse?.Token is not { } verified || string.IsNullOrWhiteSpace(verified))
             { message = "Verification failed. Check the code or request a new one."; return; }
-            assertion = result.Token;
-            challenge = null;
-            await CompleteCore();
+            assertion = verified;
+            await CompleteCore(attempt);
         }
-        catch { code = ""; message = "Sign-in is currently unavailable. Please retry."; }
-        finally { busy = false; }
+        catch { if (Active) message = "Sign-in is currently unavailable. Please retry."; }
+        finally { if (Active) busy = false; }
     }
 
     private async Task Complete()
     {
-        if (busy || assertion is null) return;
+        if (!Active || busy || assertion is null || pending is not { } attempt) return;
         busy = true; message = null;
-        try { await CompleteCore(); }
-        catch { message = "The sign-in service is currently unavailable. Retry sign in or start again."; }
-        finally { busy = false; }
+        try { await CompleteCore(attempt); }
+        catch { if (Active) message = "The sign-in service is currently unavailable. Retry sign in or start again."; }
+        finally { if (Active) busy = false; }
     }
 
-    private async Task CompleteCore()
+    private async Task CompleteCore(PendingAttempt attempt)
     {
-        if (assertion is null) return;
-        var result = await Authenticator.CompleteLoginAsync(assertion, remember);
+        if (!Active || assertion is null) return;
+        var result = await Authenticator.CompleteLoginAsync(assertion, attempt.Remember, lifetime.Token);
+        if (!Active) return;
         if (result.IsSuccess)
         {
-            assertion = null; registrationRequired = false;
+            ClearAttempt();
             Navigation.NavigateTo(PortalNavigation.ReturnDestination(Navigation.BaseUri, ReturnUrl));
         }
         else if (result.Error == TokenExchangeErrorCodes.RegistrationRequired) { registrationRequired = true; message = null; }
         else if (result.StatusCode == HttpStatusCode.Unauthorized || (result.Error is TokenExchangeErrorCodes.InvalidClient or TokenExchangeErrorCodes.InvalidTarget))
-        { assertion = null; registrationRequired = false; message = "Sign-in could not be accepted. Start again."; }
+        { ClearAttempt(); message = "Sign-in could not be accepted. Start again."; }
         else message = "Sign-in is temporarily unavailable. Retry without requesting another code.";
     }
 
     private async Task Register()
     {
-        if (busy || assertion is null || string.IsNullOrWhiteSpace(businessName)) return;
+        if (!Active || busy || assertion is null || pending is not { } attempt || string.IsNullOrWhiteSpace(businessName)) return;
         busy = true; message = null;
         try
         {
@@ -137,21 +161,40 @@ else
             request.Headers.TryAddWithoutValidation("X-Invoicing-Application", Settings.Application.ToString("D"));
             request.SetBrowserRequestOption("redirect", "error");
             request.SetBrowserRequestOption("cache", "no-store");
-            using var response = await Clients.CreateClient().SendAsync(request);
-            if (response.IsSuccessStatusCode) { registrationRequired = false; await CompleteCore(); }
-            else if (response.StatusCode == HttpStatusCode.Unauthorized) { assertion = null; registrationRequired = false; message = "Your sign-in expired. Start again."; }
+            using var response = await Clients.CreateClient().SendAsync(request, lifetime.Token);
+            if (!Active) return;
+            if (response.IsSuccessStatusCode) { registrationRequired = false; await CompleteCore(attempt); }
+            else if (response.StatusCode == HttpStatusCode.Unauthorized) { ClearAttempt(); message = "Your sign-in expired. Start again."; }
             else if (response.StatusCode == HttpStatusCode.Conflict) message = "These billing details conflict with an existing registration. Check your details.";
             else if (response.StatusCode == HttpStatusCode.BadRequest) message = "Check the required billing details.";
             else message = "Registration could not be confirmed. Retry with the same details.";
         }
-        catch { message = "Registration could not be confirmed. Retry with the same details."; }
-        finally { busy = false; }
+        catch { if (Active) message = "Registration could not be confirmed. Retry with the same details."; }
+        finally { if (Active) busy = false; }
+    }
+
+    private void ClearAttempt()
+    {
+        assertion = null; pending = null; code = ""; email = ""; businessName = "";
+        registrationRequired = false; remember = false; message = null;
     }
 
     private async Task Reset()
     {
-        if (busy) return;
-        assertion = null; challenge = null; code = ""; email = ""; businessName = ""; registrationRequired = false; message = null;
-        await Authenticator.LogoutAsync();
+        if (!Active || busy) return;
+        busy = true;
+        ClearAttempt();
+        try { await Authenticator.LogoutAsync(lifetime.Token); }
+        catch { if (Active) message = "Unable to reset sign-in. Please try again."; }
+        finally { if (Active) busy = false; }
+    }
+
+    public void Dispose()
+    {
+        if (disposed) return;
+        disposed = true;
+        lifetime.Cancel();
+        ClearAttempt();
+        lifetime.Dispose();
     }
 }

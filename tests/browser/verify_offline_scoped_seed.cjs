@@ -1,14 +1,12 @@
 'use strict';
-// Intercept the actual optional TEST seed script, no browser, live service,
+// Exercise the retained isolated seed expression, no browser, live service,
 // client credentials, local user data or external requests.
 const {readFileSync} = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const source = readFileSync(path.join(__dirname,'verify_test_scoped_items.py'),'utf8');
-const match = source.match(/SEED_FIXTURE_SCRIPT = '''([\s\S]*?)'''/);
-assert.ok(match,'Missing exact synthetic seed script');
+const source = readFileSync(path.join(__dirname,'scoped_seed_fixture.js'),'utf8');
 const owner='11111111-1111-4111-8111-111111111111';
 const app='22222222-2222-4222-8222-222222222222';
 const billee='33333333-3333-4333-8333-333333333333';
@@ -22,7 +20,7 @@ const issued=()=>response(200,{});
 function fixture(replies,claims={sid:owner,groupsid:app}) {
   const requests=[];
   const token='fictional.'+Buffer.from(JSON.stringify(claims)).toString('base64url')+'.fixture';
-  const run=vm.runInNewContext('('+match[1]+')',{
+  const run=vm.runInNewContext('('+source+')',{
     atob,localStorage:{getItem:name=>name==='accessToken'?token:null},
     fetch:async(url,options)=>{
       assert.equal(new URL(url).origin,input.api);
