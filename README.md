@@ -51,7 +51,19 @@ Open `http://127.0.0.1:8765/login` to exercise the static compressed boot loader
 
 The normal [Portal checks](.github/workflows/portal-check.yml) workflow runs automatically for PRs and main pushes. It verifies tier configuration and locked package restore, publishes the actual local Release artifact and serves it on loopback with Chromium. The three `verify_offline_*` tests intercept external requests: sign-in/registration, exchange errors and cache renewal, nonempty owned Billee/invoice reads, committed logical lines, editor/navigation races and an uncertain synthetic invoice submission with no automatic unsafe retry. Direct browser Table/SAS traffic is forbidden by the fixture. These checks use synthetic responses, no live credentials or deployment; they are the normal automated browser acceptance, not manual operator QA.
 
-The optional separately scoped real TEST helpers are **not** part of routine operator verification. `verify_test_portal.py` observes actual synthetic registration, owned application POST queries and cache renewal with an existing approved exact Login-row reader; it rejects runtime Table/SAS traffic and does not send a real email or issue an invoice. `verify_test_scoped_items.py` uses a separately scoped synthetic seed/edit fixture. Updated source requires the reviewed owned Billee command service: one application-bearer create, exact owned version/profile readback, then its existing synthetic invoice and edit without notification. All Table/SAS traffic is rejected throughout. Normal hosted checks exercise the actual seed code with entirely intercepted responses and its pure route guard; these are not a fresh live acceptance. These unchanged live helpers remain legacy-only and are not eligible against this typed candidate. Any later live helper requires the applicable approved synthetic scope, reviewed matching fixture and accepted deployed TEST baseline. The normal Invoicing deployed integration exercises the actual server-owned query and issuance contract; no Portal deployment is needed.
+The owner-approved Identity refactor now limits deployed CI login
+acceptance to the owning service's documented notification trigger/handoff,
+not mailbox or code retrieval, redemption or continued sign-in
+([decision](https://github.com/niobium-nz/Niobium.Identity/issues/43#issuecomment-8296636122)).
+The former actual legacy TEST helpers and reader are retired in this local
+source. The isolated browser tests still verify typed registration,
+exchange, ownership, remembered and nonremembered cache/reload, renewal,
+negatives and invoice edits. The existing synthetic Billee-create/version
+readback/no-notify invoice seed expression is retained unchanged as a
+test-only fixture with entirely intercepted VM responses; it has no live
+caller. The Invoicing server's separate ordinary integration and public
+checks retain their own scope. This does not claim a fresh actual TEST
+login, deployment, notification receipt or new role/data operation.
 
 See [current browser verification](docs/authentication-verification.md), [invoice line layout](docs/invoice-line-layout.md), [Portal #5](https://github.com/niobium-nz/Niobium.Invoicing.Portal/issues/5) and [Invoicing #167](https://github.com/niobium-nz/Niobium.Invoicing/issues/167) for exact source and acceptance status. Historical direct Table/SAS receipts in the verification document do not describe the current runtime.
 
