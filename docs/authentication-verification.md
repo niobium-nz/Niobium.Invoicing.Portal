@@ -23,10 +23,27 @@ below are historical, not acceptance requirements for the current runtime.
 
 The [shared 5.0.199 release](https://github.com/niobium-nz/Niobium/pull/69#issuecomment-8216159182)
 adds a separately opt-in typed app login client and fixes late/overlapping
-session-storage work. This dependency batch does not switch the Portal UI,
+session-storage work. The completed package-only batch did not switch the Portal UI,
 change its eight-digit current challenge flow, or activate the held new
 Identity route. Preserve the existing biller-enrollment page and owned
 read/write boundary during the separately reviewed coordinated migration.
+
+The subsequent, unmerged typed Portal source candidate uses the released
+credential-safe bearer-validation client for the same configured application
+and issuer. The exact app-scoped request is email-only; delivery acceptance
+does not establish an assertion, session or actual inbox receipt. Only a
+verified interactive assertion may enter the existing separate Invoicing
+exchange and, when required, service-owned biller registration. The pending
+mailbox and Remember choice cannot change mid-attempt; an actual editable
+mailbox change clears any previous Remember choice and code. Six ASCII digits are
+kept as text. No legacy fallback or automatic code replay is used. The
+unchanged live TEST helpers use the prior legacy route and are not eligible
+against this source candidate. The three intercepted offline browser suites
+exercise the new route and original owned application journeys, including
+refusal before exchange. These suites are not evidence of actual route
+activation, consumer cutover, inbox delivery or password support. The
+coordinated route/consumer acceptance and formal review gates remain open.
+
 
 Local verification on 31 December 2026 used the current pinned .NET SDK
 10.0.405 and the reviewed public NuGet configuration. An initial attempted

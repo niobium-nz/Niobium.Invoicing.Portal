@@ -12,7 +12,9 @@ else
     <CascadingAuthenticationState>
         <Router AppAssembly="@typeof(App).Assembly">
             <Found Context="routeData">
-                <AuthorizeRouteView @key="InvoiceSession.AccountRevision" RouteData="@routeData">
+                @* Login owns one anonymous attempt; its own confirmed auth notification must not
+                   dispose it before completion. All owned pages retain the account-revision key. *@
+                <AuthorizeRouteView @key="RouteKey(routeData)" RouteData="@routeData">
                     <NotAuthorized>
                         <RedirectToLogin />
                     </NotAuthorized>
@@ -30,6 +32,9 @@ else
 @code {
     private bool ready, disposed;
     private long stateTicket;
+
+    private object RouteKey(RouteData routeData) => routeData.PageType == typeof(Pages.Login)
+        ? typeof(Pages.Login) : InvoiceSession.AccountRevision;
 
     protected override async Task OnInitializedAsync()
     {
